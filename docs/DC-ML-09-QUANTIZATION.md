@@ -2,39 +2,45 @@
 
 ## Compatibility rule
 
-DC-ML-09 does not redefine DCM1 v1. The existing FP32 artifact remains readable by the existing loader. Quantized weights require a separately versioned artifact identifier/version and an explicit quantization metadata section. A loader must dispatch by version and reject unknown versions; it must never reinterpret an FP32 tensor as quantized based only on a model configuration field.
+DC-ML-09 must not redefine DCM1 v1. Existing FP32 artifacts and their loader semantics remain unchanged. Quantized weights require a separately versioned artifact identifier/version and explicit quantization metadata. A loader must dispatch by version and reject unknown versions; it must never reinterpret FP32 tensor bytes as quantized based only on a model configuration field.
 
 ## Proposed quantized tensor metadata
 
-Each tensor record carries: canonical tensor name, rank, dimensions, storage dtype, quantization kind, group size, scale dtype, scale count, zero-point dtype/count, data offset, data length, alignment, and checksum coverage. All integers are little-endian. Tensor payloads are aligned to 16 bytes in the proposed container. Offsets and lengths are validated using checked addition before any read. Tensor ranges must be disjoint and must lie entirely inside the declared payload region.
+Each tensor record carries: canonical tensor name, rank, dimensions, storage dtype, quantization kind, group size, scale dtype, scale count, zero-point dtype/count, data offset, data length, alignment, and checksum coverage. All integer fields are little-endian. Proposed tensor payload alignment is 16 bytes. Offsets and lengths must be validated with checked arithmetic before any read. Tensor ranges must be disjoint and wholly inside the declared payload region.
 
-The container header must include architecture metadata, tokenizer digest, source checkpoint digest, converter identity/version, quantization configuration digest, manifest digest, and a digest covering the complete tensor payload. SHA-256 provides integrity detection, not publisher authenticity. Authenticity requires a separately trusted signature mechanism.
+The container header must include architecture metadata, tokenizer digest, source checkpoint digest, converter identity/version, quantization configuration digest, manifest digest, and a digest covering the complete tensor payload. SHA-256 detects corruption; it does not prove publisher authenticity. Authenticity requires a separately trusted signature mechanism.
 
-## INT8 kernel now present
+This is a proposed schema boundary, not a finalized binary format. Do not write artifacts until the DCM1 v1 parser/writer and DC-ML-08 conversion contracts have been reconciled.
 
-`include/dc/ml/quantized.hpp` and `src/ml/quantized.cpp` provide a portable C++17 grouped signed-INT8 matrix-vector primitive. Activations are signed INT8 with a positive scalar scale. Weight scales and optional asymmetric zero points are per output-row/per input-column group. Accumulation uses int64 with a preflight worst-case bound; dequantization is group-wise into FP32 output. The primitive allocates no memory.
+## Implemented portable INT8 primitive
 
-This is an isolated operator boundary. It is not yet wired into `TransformerModel`, model artifact loading, embedding lookup, attention, SwiGLU, or the language-model head. It is not evidence of SH-4 speedup.
+`include/dc/ml/quantized.hpp` and `src/ml/quantized.cpp` provide a portable C++17 grouped signed-INT8 matrix-vector primitive. Activations use signed INT8 with one positive scalar scale. Weight scales and optional asymmetric zero points are per output row and input-column group. Accumulation uses int64 with a preflight worst-case bound. Dequantization occurs group-by-group into FP32 output. The primitive allocates no memory.
 
-## Quantization semantics
+This primitive is not yet wired into `TransformerModel`, artifact loading, embeddings, attention projections, SwiGLU, or the language-model head. It does not establish SH-4 speedup.
 
-For row r and group g, the kernel computes:
+## Quantization equation
 
-`sum_i ((q_weight[r,i] - zero[r,g]) * q_input[i]) * input_scale * weight_scale[r,g]`
+For output row r and group g:
 
-Symmetric quantization uses zero point zero. Asymmetric quantization requires an explicit signed INT8 zero point for every row/group. Scales must be finite and strictly positive. The final group may be shorter than the declared group size.
+`partial(r,g) = sum_i ((q_weight[r,i] - zero[r,g]) * q_input[i])`
 
-## Current limits
+`output[r] = sum_g(partial(r,g) * input_scale * weight_scale[r,g])`
 
-- FP16 storage/conversion: not implemented.
+Symmetric quantization uses zero point zero. Asymmetric quantization requires one signed INT8 zero point for every row/group. Scales must be finite and strictly positive. The final group may be shorter than the configured group size.
+
+## Host tests
+
+`tests/ml/test_quantized.cpp` covers symmetric and asymmetric arithmetic, partial final groups, dimension mismatch, invalid scale, and missing asymmetric zero-point metadata. `tests/ml/Makefile` now builds and runs this test as `test_quantized`.
+
+The tests have been authored but have not yet been executed. Exact test output is therefore pending CI or a local supported build.
+
+## Remaining work
+
+- Versioned artifact parser/writer and DCM1 compatibility tests: not implemented.
+- Streaming checkpoint quantizer: not implemented.
+- FP16 conversion/storage: not implemented.
 - INT4 packing/unpacking: not implemented.
-- Streaming checkpoint converter: not implemented.
-- Quantized artifact parser/writer: not implemented.
 - Quantized KV cache: not implemented.
-- SH-4 optimized kernel: not implemented.
+- SH-4 optimized kernel and benchmarks: not implemented.
 - End-to-end quantized transformer: not implemented.
-- Numeric parity thresholds: must be established from measured reference comparisons, not assumed.
-
-## Tests
-
-`tests/ml/test_quantized.cpp` covers symmetric and asymmetric grouped arithmetic, partial final groups, dimension mismatch, invalid scale, and missing asymmetric zero-point metadata. It must be added to the ML test Makefile and executed on host and under sanitizers before its result can be marked verified.
+- Numerical parity thresholds: establish from measured FP32 comparisons; do not assume tolerances.
