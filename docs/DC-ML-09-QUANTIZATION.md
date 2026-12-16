@@ -1,46 +1,55 @@
-# DC-ML-09 quantization design and implementation boundary
+# DC-ML-09 quantized inference primitives
 
-## Compatibility rule
+## Compatibility boundary
 
-DC-ML-09 must not redefine DCM1 v1. Existing FP32 artifacts and their loader semantics remain unchanged. Quantized weights require a separately versioned artifact identifier/version and explicit quantization metadata. A loader must dispatch by version and reject unknown versions; it must never reinterpret FP32 tensor bytes as quantized based only on a model configuration field.
+The existing FP32 transformer and DCM1 behavior remain unchanged. These primitives do not define a DCM1 binary format and do not claim that the model loader can consume quantized artifacts. A future artifact revision must be versioned independently, preserve DCM1 v1 byte-for-byte, and carry explicit tensor dtype, dimensions, quantization metadata, offsets, lengths, checksums, and provenance.
 
-## Proposed quantized tensor metadata
+## Implemented kernels and conversions
 
-Each tensor record carries: canonical tensor name, rank, dimensions, storage dtype, quantization kind, group size, scale dtype, scale count, zero-point dtype/count, data offset, data length, alignment, and checksum coverage. All integer fields are little-endian. Proposed tensor payload alignment is 16 bytes. Offsets and lengths must be validated with checked arithmetic before any read. Tensor ranges must be disjoint and wholly inside the declared payload region.
+### Grouped INT8 matrix-vector
 
-The container header must include architecture metadata, tokenizer digest, source checkpoint digest, converter identity/version, quantization configuration digest, manifest digest, and a digest covering the complete tensor payload. SHA-256 detects corruption; it does not prove publisher authenticity. Authenticity requires a separately trusted signature mechanism.
+`int8_matvec` computes signed INT8 matrix-vector products with per-output-row/per-input-group FP32 scales. It supports symmetric and asymmetric signed zero points, uses int64 accumulation with a worst-case preflight bound, validates dimensions and scale metadata, and allocates no memory.
 
-This is a proposed schema boundary, not a finalized binary format. Do not write artifacts until the DCM1 v1 parser/writer and DC-ML-08 conversion contracts have been reconciled.
+### Packed INT4 matrix-vector
 
-## Implemented portable INT8 primitive
+`pack_int4` and `unpack_int4` use signed two's-complement nibbles in the range [-8, 7]. The first element occupies the low nibble. For odd element counts, the unused high nibble is written as zero. The packer validates every input value before modifying the destination.
 
-`include/dc/ml/quantized.hpp` and `src/ml/quantized.cpp` provide a portable C++17 grouped signed-INT8 matrix-vector primitive. Activations use signed INT8 with one positive scalar scale. Weight scales and optional asymmetric zero points are per output row and input-column group. Accumulation uses int64 with a preflight worst-case bound. Dequantization occurs group-by-group into FP32 output. The primitive allocates no memory.
+`int4_matvec` executes a row-major packed INT4 matrix-vector product with symmetric per-row/per-input-group FP32 scales. It validates shape multiplication, packed byte capacity, scale count, and finite positive scales. It performs no dynamic allocation. This is a primitive, not an integrated transformer weight backend.
 
-This primitive is not yet wired into `TransformerModel`, artifact loading, embeddings, attention projections, SwiGLU, or the language-model head. It does not establish SH-4 speedup.
+### IEEE binary16 conversion
 
-## Quantization equation
+`float_to_fp16` and `fp16_to_float` convert IEEE-754 binary32 and binary16 bit patterns without relying on target-native half types. Encoding uses round-to-nearest, ties-to-even; signed zero, subnormals, infinities, and NaNs are handled. This does not yet add FP16 model storage or a FP16 transformer execution path.
 
-For output row r and group g:
+### FP16 KV cache execution\n\n`KVCache` now supports selectable FP32 or FP16 storage. FP16 mode stores keys and values as binary16 payloads, converts on write, and converts back to FP32 for attention score/value accumulation. The transformer weight path remains FP32; this change compresses only the persistent KV payload. The default cache remains FP32 for compatibility. Quantized INT8/INT4 KV storage is not implemented.\n\n### Decoder memory planning
 
-`partial(r,g) = sum_i ((q_weight[r,i] - zero[r,g]) * q_input[i])`
+`estimate_decoder_memory` uses checked size arithmetic to estimate the existing decoder parameter layout, weight payload bytes for FP32/FP16/INT8/INT4, grouped FP32 quantization-scale metadata for INT8/INT4, FP32/FP16 KV cache storage, and a conservative forward-pass scratch-vector allowance. INT4 payload accounting includes odd-element padding.
 
-`output[r] = sum_g(partial(r,g) * input_scale * weight_scale[r,g])`
+This is a planning estimate, not an enforced runtime budget. It excludes container headers, alignment, allocator overhead, tokenizer memory, program code, KallistiOS/system memory, and any target-specific workspace not represented by the current portable forward implementation. KV cache estimates are intentionally limited to FP32/FP16 because quantized KV storage is not implemented.
 
-Symmetric quantization uses zero point zero. Asymmetric quantization requires one signed INT8 zero point for every row/group. Scales must be finite and strictly positive. The final group may be shorter than the configured group size.
+## Numerical definitions
 
-## Host tests
+For INT8, each row/group partial is accumulated as `sum((q_weight - zero_point) * q_input)` and scaled by `input_scale * weight_scale[row, group]`. Symmetric mode uses zero point zero.
 
-`tests/ml/test_quantized.cpp` covers symmetric and asymmetric arithmetic, partial final groups, dimension mismatch, invalid scale, and missing asymmetric zero-point metadata. `tests/ml/Makefile` now builds and runs this test as `test_quantized`.
+For INT4, each row/group partial is `sum(q_int4 * input_float)` and is multiplied by its positive group scale.
 
-The tests have been authored but have not yet been executed. Exact test output is therefore pending CI or a local supported build.
+## Tests authored
 
-## Remaining work
+- `tests/ml/test_quantized.cpp`: INT8 arithmetic/rejection cases, INT4 packing and matvec, FP16 normal/subnormal/edge-case conversions.
+- `tests/ml/test_memory.cpp`: FP32/FP16/INT8/INT4 payload sizing, scale metadata, KV cache sizing, total accounting, and invalid-option rejection.
+- `tests/ml/Makefile`: both test executables are included in `all` and `test`.
 
-- Versioned artifact parser/writer and DCM1 compatibility tests: not implemented.
-- Streaming checkpoint quantizer: not implemented.
-- FP16 conversion/storage: not implemented.
-- INT4 packing/unpacking: not implemented.
-- Quantized KV cache: not implemented.
-- SH-4 optimized kernel and benchmarks: not implemented.
-- End-to-end quantized transformer: not implemented.
-- Numerical parity thresholds: establish from measured FP32 comparisons; do not assume tolerances.
+The test source is written. It has not been executed in this environment. The repository CI result must be checked before claiming success.
+
+## Explicitly not complete
+
+- DCM1 versioned quantized parser/writer and backward-compatible dispatch.
+- Streaming checkpoint/safetensors converter.
+- Tokenizer and real checkpoint integration.
+- FP16 model storage and FP16 transformer execution.
+- INT4 tensor artifact loading and transformer projection integration.
+- Quantized KV cache and sliding-window semantics.
+- Runtime memory budget enforcement.
+- SH-4-specific kernel tuning, benchmarks, emulator and physical hardware tests.
+- End-to-end autoregressive generation and FP32 parity acceptance.
+
+No performance, accuracy, target-compatibility, or complete-runtime claims are made by these primitives.

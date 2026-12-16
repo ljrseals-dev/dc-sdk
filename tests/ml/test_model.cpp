@@ -38,6 +38,29 @@ static ModelWeights zero_weights(const ModelConfig& c) {
     return w;
 }
 
+
+static void fill_pattern(std::vector<float>& values, float multiplier) {
+    for (std::size_t i = 0; i < values.size(); ++i) {
+        const int centered = static_cast<int>(i % 9U) - 4;
+        values[i] = static_cast<float>(centered) * multiplier;
+    }
+}
+static ModelWeights patterned_weights(const ModelConfig& c) {
+    auto w = zero_weights(c);
+    fill_pattern(w.token_embedding, 0.015f);
+    fill_pattern(w.vocabulary_projection, 0.01f);
+    for (auto& layer : w.layers) {
+        fill_pattern(layer.query, 0.01f);
+        fill_pattern(layer.key, 0.012f);
+        fill_pattern(layer.value, 0.014f);
+        fill_pattern(layer.attention_output, 0.01f);
+        fill_pattern(layer.gate, 0.008f);
+        fill_pattern(layer.up, 0.009f);
+        fill_pattern(layer.down, 0.01f);
+    }
+    return w;
+}
+
 int main() {
     try {
         ModelConfig config;
@@ -74,6 +97,33 @@ int main() {
         try { (void)model.forward(4, cache); }
         catch (const std::out_of_range&) { token_rejected = true; }
         check(token_rejected && cache.length() == 0, "out-of-vocabulary token rejected");
+
+        auto half_cache = model.make_cache(DataType::FP16);
+        check(half_cache.storage_type() == DataType::FP16 &&
+              half_cache.capacity() == config.context_length,
+              "FP16 KV cache allocation metadata");
+        const auto half_logits0 = model.forward(1, half_cache);
+        const auto half_logits1 = model.forward(2, half_cache);
+        check(half_logits0.size() == config.vocab_size &&
+              half_logits1.size() == config.vocab_size &&
+              half_cache.length() == 2, "FP16 KV cache forward path");
+
+        bool unsupported_cache_rejected = false;
+        try { (void)model.make_cache(DataType::INT8); }
+        catch (const std::invalid_argument&) { unsupported_cache_rejected = true; }
+        check(unsupported_cache_rejected, "unsupported KV cache type rejected");
+
+
+        TransformerModel patterned_model(config, patterned_weights(config));
+        auto fp32_cache = patterned_model.make_cache(DataType::FP32);
+        auto fp16_cache = patterned_model.make_cache(DataType::FP16);
+        for (std::uint32_t token : {1U, 2U, 3U}) {
+            const auto fp32_logits = patterned_model.forward(token, fp32_cache);
+            const auto fp16_logits = patterned_model.forward(token, fp16_cache);
+            for (std::size_t i = 0; i < fp32_logits.size(); ++i)
+                check(std::fabs(fp32_logits[i] - fp16_logits[i]) < 2.0e-4f,
+                      "FP16 KV cache deviates beyond test tolerance");
+        }
 
         bool shape_rejected = false;
         auto bad = zero_weights(config);

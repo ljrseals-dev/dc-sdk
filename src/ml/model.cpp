@@ -6,6 +6,7 @@
 #include "dc/ml/model.hpp"
 #include "dc/ml/operators.hpp"
 #include "dc/ml/architecture.hpp"
+#include "dc/ml/quantized.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -60,18 +61,40 @@ void validate_weights(const ModelConfig& c, const ModelWeights& w) {
         require_size(layer.down, h * f, "down");
     }
 }
+
+template <typename Layer>
+float cache_read(const Layer& state, bool keys,
+                 DataType type, std::size_t index) {
+    if (type == DataType::FP16) {
+        const auto& values = keys ? state.keys_fp16 : state.values_fp16;
+        return fp16_to_float(values[index]);
+    }
+    const auto& values = keys ? state.keys : state.values;
+    return values[index];
+}
 } // namespace
 
-KVCache::KVCache(const ModelConfig& config) {
+KVCache::KVCache(const ModelConfig& config, DataType storage_type)
+    : storage_type_(storage_type) {
     if (!config.valid())
         throw std::invalid_argument("cannot allocate KV cache for invalid config");
+    if (storage_type != DataType::FP32 && storage_type != DataType::FP16)
+        throw std::invalid_argument("KV cache supports FP32 or FP16 storage only");
     capacity_ = config.context_length;
     kv_width_ = static_cast<std::size_t>(config.key_value_heads) *
                 (config.hidden_size / config.attention_heads);
+    if (capacity_ > std::numeric_limits<std::size_t>::max() / kv_width_)
+        throw std::length_error("KV cache element count overflows size_t");
+    const std::size_t elements = capacity_ * kv_width_;
     layers_.resize(config.layers);
     for (auto& layer : layers_) {
-        layer.keys.resize(capacity_ * kv_width_);
-        layer.values.resize(capacity_ * kv_width_);
+        if (storage_type_ == DataType::FP16) {
+            layer.keys_fp16.resize(elements);
+            layer.values_fp16.resize(elements);
+        } else {
+            layer.keys.resize(elements);
+            layer.values.resize(elements);
+        }
     }
 }
 
@@ -92,14 +115,14 @@ TransformerModel::TransformerModel(ModelConfig config, ModelWeights weights)
         config_.position_encoding != PositionEncoding::RoPE ||
         config_.activation != Activation::SwiGLU ||
         config_.weight_type != DataType::FP32)
-        throw std::invalid_argument("portable runner currently supports FP32 RMSNorm/RoPE/SwiGLU");
+        throw std::invalid_argument("portable runner currently supports FP32 weights with RMSNorm/RoPE/SwiGLU");
     head_dim_ = config_.hidden_size / config_.attention_heads;
     kv_width_ = config_.key_value_heads * head_dim_;
     validate_weights(config_, weights_);
 }
 
-KVCache TransformerModel::make_cache() const {
-    return KVCache(config_);
+KVCache TransformerModel::make_cache(DataType storage_type) const {
+    return KVCache(config_, storage_type);
 }
 
 std::vector<float> TransformerModel::forward(std::uint32_t token, KVCache& cache) const {
@@ -133,10 +156,18 @@ std::vector<float> TransformerModel::forward(std::uint32_t token, KVCache& cache
         ops::rope(q.data(), k.data(), config_.attention_heads,
                   config_.key_value_heads, head_dim_, pos, config_.rope_theta);
 
-        std::copy(k.begin(), k.end(),
-                  state.keys.begin() + static_cast<std::ptrdiff_t>(pos * kv_width_));
-        std::copy(v.begin(), v.end(),
-                  state.values.begin() + static_cast<std::ptrdiff_t>(pos * kv_width_));
+        const std::size_t offset = pos * kv_width_;
+        if (cache.storage_type_ == DataType::FP16) {
+            for (std::size_t i = 0; i < kv_width_; ++i) {
+                state.keys_fp16[offset + i] = float_to_fp16(k[i]);
+                state.values_fp16[offset + i] = float_to_fp16(v[i]);
+            }
+        } else {
+            std::copy(k.begin(), k.end(), state.keys.begin() +
+                      static_cast<std::ptrdiff_t>(offset));
+            std::copy(v.begin(), v.end(), state.values.begin() +
+                      static_cast<std::ptrdiff_t>(offset));
+        }
 
         std::vector<float> attended(h, 0.0f);
         const std::size_t tokens = pos + 1;
@@ -145,19 +176,21 @@ std::vector<float> TransformerModel::forward(std::uint32_t token, KVCache& cache
         for (std::size_t head = 0; head < config_.attention_heads; ++head) {
             const std::size_t kv_head = head / group;
             for (std::size_t t = 0; t < tokens; ++t) {
-                const float* key = state.keys.data() + t * kv_width_ + kv_head * head_dim_;
+                const std::size_t key_offset = t * kv_width_ + kv_head * head_dim_;
                 double dot = 0.0;
                 for (std::size_t j = 0; j < head_dim_; ++j)
-                    dot += static_cast<double>(q[head * head_dim_ + j]) * key[j];
+                    dot += static_cast<double>(q[head * head_dim_ + j]) *
+                           cache_read(state, true, cache.storage_type_, key_offset + j);
                 scores[t] = static_cast<float>(dot / std::sqrt(static_cast<float>(head_dim_)));
             }
             ops::softmax(scores.data(), scores.size());
             for (std::size_t j = 0; j < head_dim_; ++j) {
                 double sum = 0.0;
                 for (std::size_t t = 0; t < tokens; ++t) {
-                    const float* value = state.values.data() + t * kv_width_ +
-                                         kv_head * head_dim_;
-                    sum += static_cast<double>(scores[t]) * value[j];
+                    const std::size_t value_offset = t * kv_width_ +
+                                                     kv_head * head_dim_ + j;
+                    sum += static_cast<double>(scores[t]) *
+                           cache_read(state, false, cache.storage_type_, value_offset);
                 }
                 attended[head * head_dim_ + j] = static_cast<float>(sum);
             }
