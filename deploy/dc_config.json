@@ -2,7 +2,7 @@
   "transport": "ip",
   "console_ip": "",
   "serial_port": "/dev/ttyUSB0",
-  "serial_baud": 1500000,
+  "serial_baud": 57600,
   "timeout_seconds": null,
   "console_revision": "",
   "adapter": "",

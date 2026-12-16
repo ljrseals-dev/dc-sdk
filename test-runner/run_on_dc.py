@@ -32,7 +32,7 @@ def load_config(path: Path) -> dict:
     for key in ("console_ip", "serial_port", "console_revision", "adapter", "host_interface"):
         if key in value and not isinstance(value[key], str):
             raise ValueError(f"config {key} must be a string")
-    baud = value.get("serial_baud", 1500000)
+    baud = value.get("serial_baud", 57600)
     if isinstance(baud, bool) or not isinstance(baud, int) or baud <= 0:
         raise ValueError("config serial_baud must be a positive integer")
     timeout = value.get("timeout_seconds")
@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         transport_kind = args.transport or config.get("transport", "ip")
         ip = args.console_ip if args.console_ip is not None else config.get("console_ip", "")
         port = args.serial_port if args.serial_port is not None else config.get("serial_port", "")
-        baud = args.serial_baud if args.serial_baud is not None else config.get("serial_baud", 1500000)
+        baud = args.serial_baud if args.serial_baud is not None else config.get("serial_baud", 57600)
         timeout = args.timeout_seconds if args.timeout_seconds is not None else config.get("timeout_seconds")
         transport = make_transport(transport_kind, console_ip=ip, port=port,
                                   baud=baud, timeout_seconds=timeout)
