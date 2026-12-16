@@ -9,6 +9,7 @@
 #include <cstring>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace dc::ml {
 namespace {
@@ -108,14 +109,15 @@ DCM1Container parse_dcm1(const std::vector<std::uint8_t>& b) {
     std::size_t p=static_cast<std::size_t>(mo), end=p+static_cast<std::size_t>(ml);
     for(std::uint32_t i=0;i<count;++i) {
         if (p>end || end-p<20U) throw std::runtime_error("truncated DCM1 tensor record");
-        const auto nl=u16(b,p), type=b[p+2], rank=b[p+3]; p+=4;
+        const auto nl=u16(b,p); const auto type=b[p+2]; const auto rank=b[p+3]; p+=4;
         if (!nl || rank==0 || rank>8 || end-p<static_cast<std::size_t>(rank)*4U+16U+nl)
             throw std::runtime_error("invalid DCM1 tensor record");
         ContainerTensor t;
         if(type<1 || type>4) throw std::runtime_error("unsupported DCM1 tensor dtype");
         t.dtype=static_cast<ContainerDType>(type);
         for(unsigned d=0;d<rank;++d) { const auto dim=u32(b,p);p+=4;
-            if(!dim) throw std::runtime_error("zero DCM1 tensor dimension"); t.dimensions.push_back(dim); }
+            if(!dim) throw std::runtime_error("zero DCM1 tensor dimension");
+            t.dimensions.push_back(dim); }
         t.offset=u64(b,p);p+=8;t.length=u64(b,p);p+=8;
         t.name.assign(reinterpret_cast<const char*>(b.data()+p),nl);p+=nl;
         if(t.name.find('\0')!=std::string::npos || t.offset%kAlignment ||
