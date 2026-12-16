@@ -56,6 +56,7 @@ int main() {
   GenerationSession session(model);InferenceWorkspace workspace(c);
   check(workspace.allocated_bytes()==workspace.capacity_bytes(),"allocated workspace bytes reported");
   check(workspace.active_bytes()>0&&workspace.peak_bytes()>=workspace.active_bytes(),"active and peak workspace bytes reported");
+  check(workspace.available_bytes()<=workspace.capacity_bytes(),"available workspace capacity bounded");
   const std::vector<std::uint32_t> prompt{1,2};
   const auto logits=session.prefill(prompt,workspace);
   KVCache sequential=model.make_cache();std::vector<float> reference;
@@ -85,10 +86,12 @@ int main() {
   rejects([&]{(void)model.forward(0,foreign);},"incompatible cache rejected");
   InferenceWorkspace foreign_workspace(incompatible);
   rejects([&]{(void)session.prefill(prompt,foreign_workspace);},"incompatible workspace rejected");
-  const auto estimate=estimate_memory(c,128);
+  const auto estimate=estimate_memory(c,128,4096);
   check(estimate.kv_cache_bytes==5U*8U*1U*4U*2U*4U,"KV cache byte estimate");
-  check(estimate.tokenizer_bytes==128&&estimate.total_runtime_bytes>
-        estimate.model_weight_bytes,"runtime memory estimate includes tokenizer");
+  check(estimate.tokenizer_bytes==128&&estimate.runtime_overhead_bytes==4096&&
+        estimate.required_bytes==estimate.total_runtime_bytes&&
+        estimate.total_runtime_bytes>estimate.model_weight_bytes,
+        "runtime estimate includes tokenizer and caller overhead");
   check(estimate.workspace_bytes==estimate.kv_cache_bytes+estimate.activation_bytes,
         "workspace estimate includes cache and activations");
   ModelConfig huge=c;huge.hidden_size=4294967294U;huge.attention_heads=1;

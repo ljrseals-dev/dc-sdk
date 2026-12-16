@@ -12,7 +12,7 @@
 
 The workspace now owns a per-session KV cache, hidden-state buffers, normalized activations, Q/K/V, attention scores/output, projection buffers, SwiGLU gate/up/hidden buffers, down-projection scratch and logits. KV cache storage is one contiguous allocation per layer, split into token-major K and V regions. These vectors are sized during workspace initialization. `TransformerModel::forward_into` writes into the provided scratch and logits buffers; `InferenceWorkspace::forward_token` exposes the reusable path. The old allocating `forward` API remains as a wrapper.
 
-Generation reserves its returned token vector before entering the generation loop. Application sampling callbacks are outside the allocation guarantee. The allocation test instruments global C++ allocation operators and measures repeated steady-state `forward_token` calls after warmup. It does not claim that all setup, result reservation, callbacks, model loading, or application code is allocation-free.
+Generation reserves its returned token vector before entering the generation loop. Application sampling callbacks are outside the allocation guarantee. The allocation test instruments global C++ allocation operators and measures repeated steady-state `forward_token` calls after warmup. Per-layer KV data is now one contiguous allocation with token-major K and V regions, reducing initialization allocations while preserving the append-only cache layout. It does not claim that all setup, result reservation, callbacks, model loading, or application code is allocation-free.
 
 ## Cache and numerical behavior
 
@@ -20,7 +20,7 @@ The existing per-layer, token-major key/value arrays are retained. Writes append
 
 ## Memory accounting
 
-Workspace allocated bytes include actual cache, scratch and logits capacities. Active bytes include the live KV prefix, scratch capacity and logits storage; peak bytes track the maximum observed active count. The estimator uses checked add/multiply operations and separately reports weights, KV cache, activation/scratch/logits, workspace, tokenizer and total estimate. It does not include KOS, executable/static data, stack, allocator metadata/fragmentation, video/audio or unrelated application allocations.
+Workspace allocated bytes include actual cache, scratch and logits capacities. Active bytes include the live KV prefix, scratch capacity and logits storage; peak bytes track the maximum observed active count. The estimator uses checked add/multiply operations and separately reports weights, KV cache, activation/scratch/logits, workspace, tokenizer, caller-supplied runtime-overhead estimate and required/total bytes. The workspace reports allocated, active, peak and available bytes. It does not include KOS, executable/static data, stack, allocator metadata/fragmentation, video/audio or unrelated application allocations.
 
 ## Model evidence categories
 
