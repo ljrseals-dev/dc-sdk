@@ -29,8 +29,9 @@
 ## Validation
 
 - GitHub Actions run `49758811725` compiled the initial test binaries and passed reference/model tests, then failed in the INT4 test because its fixture contained values outside [-8, 7]. The fixture was corrected.
-- Run `49759394067` then failed at compilation because the template declaration for the FP16 cache accessor contained a literal escaped newline. That source defect was corrected in commit `2930cb18aedc2b25e3f414c3f470f4a9873fa20e`.
-- A fresh push workflow run `49759511811` for the corrected head is queued. No passing result is claimed yet.
+- Run `49759394067` failed at compilation because the FP16 cache accessor declaration contained a literal escaped newline. Corrected in commit `2930cb18aedc2b25e3f414c3f470f4a9873fa20e`.
+- Run `49759511811` compiled all four ML test binaries; reference and transformer model tests passed, including FP16-vs-FP32 KV cache execution. The INT4 test then exposed an incorrect expected-value calculation in its fixture. The expected values were corrected to 27.25 and -27.25 in commit `58dcc987a86c5fd93e29caf979454166cad1a025`.
+- A fresh workflow run for the corrected INT4 expectation is pending; no full passing result is claimed yet.
 - `make -C tests/ml test` was not run locally.
 - ASan/UBSan, KallistiOS/SH-4 build, ELF validation, emulator, physical Dreamcast, benchmarks, and numerical parity measurements: `NOT RUN`.
 
