@@ -75,6 +75,21 @@ int main() {
         catch (const std::out_of_range&) { token_rejected = true; }
         check(token_rejected && cache.length() == 0, "out-of-vocabulary token rejected");
 
+        auto half_cache = model.make_cache(DataType::FP16);
+        check(half_cache.storage_type() == DataType::FP16 &&
+              half_cache.capacity() == config.context_length,
+              "FP16 KV cache allocation metadata");
+        const auto half_logits0 = model.forward(1, half_cache);
+        const auto half_logits1 = model.forward(2, half_cache);
+        check(half_logits0.size() == config.vocab_size &&
+              half_logits1.size() == config.vocab_size &&
+              half_cache.length() == 2, "FP16 KV cache forward path");
+
+        bool unsupported_cache_rejected = false;
+        try { (void)model.make_cache(DataType::INT8); }
+        catch (const std::invalid_argument&) { unsupported_cache_rejected = true; }
+        check(unsupported_cache_rejected, "unsupported KV cache type rejected");
+
         bool shape_rejected = false;
         auto bad = zero_weights(config);
         bad.layers.pop_back();
