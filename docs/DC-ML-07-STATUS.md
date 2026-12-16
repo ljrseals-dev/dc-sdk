@@ -34,7 +34,7 @@ The existing Dreamcast reference documentation describes 16 MiB main RAM. The 1B
 - Reference logits/token parity on trained weights: NOT RUN.
 - Real DCM1 artifact: NOT CREATED.
 - End-to-end real-model inference: NOT RUN.
-- Host tests and sanitizers for this branch: pending CI.
+- Host tests and sanitizers for this branch: NOT VERIFIED; no workflow run IDs were returned for the current head.
 - KallistiOS/SH-4 build, emulator, and physical Dreamcast: NOT RUN.
 - No real-model benchmark or hardware-performance claim is made.
 
