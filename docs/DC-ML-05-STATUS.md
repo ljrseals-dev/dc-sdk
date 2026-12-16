@@ -47,6 +47,6 @@ The SH-4 backend remains unoptimized. The next evidence gates are: identify the 
 - DC-ML-04 base host run: 49733124113 — SUCCESS.
 - DC-ML-04 base ASan/UBSan run: 49733124123 — SUCCESS.
 - DC-ML-05 host reference run 49736245761 — SUCCESS on commit `bd2b8193a2afd1c038a7b4b51bfe2f131c1ffb73`; strict C++17 build, all five test binaries and benchmark target completed.
-- DC-ML-05 ASan/UBSan run 49736245646 — pending at this documentation update; previous run 49735804564 passed on code commit `1734c12adf1f4511bd569bbcb7ef15e56cbe5e22`.
+- DC-ML-05 ASan/UBSan run 49736245646 — SUCCESS on code commit `bd2b8193a2afd1c038a7b4b51bfe2f131c1ffb73`.
 - Local build: NOT RUN.
 - KallistiOS/SH-4, emulator, physical hardware: NOT RUN.
