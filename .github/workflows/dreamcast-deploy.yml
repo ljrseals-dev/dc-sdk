@@ -1,51 +1,49 @@
-name: Dreamcast deployment runner tests
-
+name: Dreamcast deployment and smoke-test checks
 on:
   push:
-    paths:
-      - ".github/workflows/dreamcast-deploy.yml"
-      - "deploy/**"
-      - "test-runner/**"
-      - "toolchain/dcload/**"
-      - "Makefile"
+    paths: [".github/workflows/dreamcast-deploy.yml","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","docs/DREAMCAST-HARDWARE-TEST.md","Makefile"]
   pull_request:
-    paths:
-      - ".github/workflows/dreamcast-deploy.yml"
-      - "deploy/**"
-      - "test-runner/**"
-      - "toolchain/dcload/**"
-      - "Makefile"
+    paths: [".github/workflows/dreamcast-deploy.yml","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","docs/DREAMCAST-HARDWARE-TEST.md","Makefile"]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: dreamcast-deploy-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   offline-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+        with: {python-version: "3.12"}
       - name: Install dc-tool host build dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libelf-dev
       - name: Build pinned upstream dc-tool clients
         run: make dc-tools
-      - name: Verify client help entry points
+      - name: Verify host client help entry points
         run: |
           build/dcload/bin/dc-tool-ip -h
           build/dcload/bin/dc-tool-ser -h
       - name: Compile Python sources
         run: python -m compileall -q deploy test-runner
-      - name: Run offline deployment tests
+      - name: Run offline deployment and manifest tests
         run: make test-deploy
+  kos-compile:
+    if: ${{ vars.KOS_TOOLCHAIN_READY == 'true' }}
+    runs-on: [self-hosted, dreamcast-kos]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Compile SH-4 smoke ELF
+        env:
+          KOS_BASE: ${{ vars.KOS_BASE }}
+        run: |
+          test -f "$KOS_BASE/environ.sh"
+          source "$KOS_BASE/environ.sh"
+          make hardware-smoke KOS_BASE="$KOS_BASE"

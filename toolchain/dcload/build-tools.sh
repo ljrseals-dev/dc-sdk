@@ -69,7 +69,7 @@ build_client() {
     printf 'built: %s\n' "$BIN_DIR/$binary"
 }
 
-mkdir -p "$BIN_DIR"
+mkdir -p "$BIN_DIR" "$ROOT/build/dcload"
 build_client dcload-ip "$IP_REPO" "$IP_COMMIT" dc-tool-ip
 build_client dcload-serial "$SERIAL_REPO" "$SERIAL_COMMIT" dc-tool-ser
 
