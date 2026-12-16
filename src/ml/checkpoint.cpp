@@ -90,7 +90,7 @@ ModelWeights load_llama32_dcm1(const std::vector<std::uint8_t>& bytes,
     const auto add=[&](const std::string& n){expected.insert(n);};
     add("embed_tokens.weight"); add("lm_head.weight"); add("norm.weight");
     const std::size_t h=cfg.hidden_size, d=h/cfg.attention_heads;
-    const std::size_t kv=cfg.key_value_heads*d, f=cfg.feed_forward_size;
+    const std::size_t kv=cfg.key_value_heads*d;
     const auto name=[&](std::size_t i,const char* suffix) {
         return std::string("layers.")+std::to_string(i)+"."+suffix;
     };
