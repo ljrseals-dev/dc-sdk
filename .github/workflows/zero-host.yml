@@ -1,0 +1,58 @@
+name: Zero host build
+
+on:
+  push:
+    paths:
+      - ".github/workflows/zero-host.yml"
+      - "Makefile"
+      - "SUBMODULES.lock"
+      - ".gitmodules"
+      - "zero"
+      - "toolchain/zero-host/**"
+  pull_request:
+    paths:
+      - ".github/workflows/zero-host.yml"
+      - "Makefile"
+      - "SUBMODULES.lock"
+      - ".gitmodules"
+      - "zero"
+      - "toolchain/zero-host/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zero-host-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Pinned Zero x86-64 build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out SDK and pinned submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes nasm binutils make python3
+
+      - name: Verify pinned host prerequisites
+        run: make zero-host-check
+
+      - name: Build Zero host ELF
+        run: make zero-build
+
+      - name: Inspect ELF artifact
+        run: make -C zero check
+
+      - name: Record artifact metadata
+        run: |
+          sha256sum zero/build/zero-app-os.elf zero/build/zero-app-os.elf64
+          file zero/build/zero-app-os.elf zero/build/zero-app-os.elf64
