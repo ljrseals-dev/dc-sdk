@@ -34,7 +34,7 @@ No claim is made that an unmodified Llama 3.2 1B checkpoint fits or runs on Drea
 
 ## Benchmarks
 
-Run `make -C tests/ml benchmark` with the same compiler and flags to print model configuration, compiler, backend, model setup time, workspace initialization, sequential prompt prefill, repeated token forward timing, KV reset timing, generation timing and workspace memory. Latest host run 49735804586 reported: synthetic setup 0.150543 ms; workspace init 0.137018 ms; 8-token prefill 0.264388 ms; 128 token forwards 6.49379 ms (0.0507327 ms/token, 19,711.1 tokens/s); 1,000 cache resets 0.011451 ms; 64-token generation 2.94039 ms; workspace allocated 331,648 bytes, active 49,408 bytes, peak 85,888 bytes. These are one-run GitHub-host measurements on a synthetic zero-weight 5-layer model, not model-quality results or Dreamcast performance. The benchmark uses a synthetic zero-weight model. Checkpoint loading is explicitly NOT RUN because no serialized trained checkpoint is included. Host numbers are not SH-4 measurements.
+Run `make -C tests/ml benchmark` with the same compiler and flags to print model configuration, compiler, backend, model setup time, workspace initialization, sequential prompt prefill, repeated token forward timing, KV reset timing, generation timing and workspace memory. Latest host run 49736245761 reported: synthetic setup 0.081377 ms; workspace init 0.101661 ms; 8-token prefill 0.197306 ms; 128 token forwards 4.94787 ms (0.0386553 ms/token, 25,869.7 tokens/s); 1,000 cache resets 0.007314 ms; 64-token generation 2.26562 ms; workspace allocated 331,648 bytes, active 49,408 bytes, peak 85,888 bytes. These are one-run GitHub-host measurements on a synthetic zero-weight 5-layer model, not model-quality results or Dreamcast performance. The benchmark uses a synthetic zero-weight model. Checkpoint loading is explicitly NOT RUN because no serialized trained checkpoint is included. Host numbers are not SH-4 measurements.
 
 ## SH-4 investigation
 
@@ -46,7 +46,7 @@ The SH-4 backend remains unoptimized. The next evidence gates are: identify the 
 
 - DC-ML-04 base host run: 49733124113 — SUCCESS.
 - DC-ML-04 base ASan/UBSan run: 49733124123 — SUCCESS.
-- DC-ML-05 host reference run 49735804586 — SUCCESS on commit `1734c12adf1f4511bd569bbcb7ef15e56cbe5e22`; strict C++17 build, all five test binaries and benchmark target completed.
-- DC-ML-05 ASan/UBSan run 49735804564 — SUCCESS on commit `1734c12adf1f4511bd569bbcb7ef15e56cbe5e22`.
+- DC-ML-05 host reference run 49736245761 — SUCCESS on commit `bd2b8193a2afd1c038a7b4b51bfe2f131c1ffb73`; strict C++17 build, all five test binaries and benchmark target completed.
+- DC-ML-05 ASan/UBSan run 49736245646 — pending at this documentation update; previous run 49735804564 passed on code commit `1734c12adf1f4511bd569bbcb7ef15e56cbe5e22`.
 - Local build: NOT RUN.
 - KallistiOS/SH-4, emulator, physical hardware: NOT RUN.
