@@ -3,11 +3,13 @@
 ## Provenance and Git state
 
 - Repository: `ljrseals-dev/dc-sdk`.
-- `main` observed at reconnaissance: `afce41414451fb28c18ce855896ef84ea862f4d5`; not modified.
+- `main` at final live inspection: `7eaac50d1902dca60bb0b62606f8548683deeee0`. It changed during the session; this implementation did not update or merge `main`.
 - PR #13 (DC-ML-04) was closed and merged into its stacked base branch before DC-ML-06 work. Its head remains `3236d680003863bfcde307387b5e40899e1bea53`.
-- PR #14 (DC-ML-05) remains open, draft, and unmerged. Its head/base implementation SHA is `1ea64e3cf63d707578a339e3e22d8510d96d0379`.
+- PR #14 (DC-ML-05) was later observed closed/merged by the repository owner into its stacked base. Its head was `1ea64e3cf63d707578a339e3e22d8510d96d0379`.
 - DC-ML-06 branch: `feat/dc-ml-06-real-checkpoint-runtime`.
-- DC-ML-06 base branch: `feat/dc-ml-05-zero-allocation-workspace`, based on exact PR #14 head `1ea64e3cf63d707578a339e3e22d8510d96d0379`.
+- DC-ML-06 original base branch: `feat/dc-ml-05-zero-allocation-workspace`, based on exact PR #14 head `1ea64e3cf63d707578a339e3e22d8510d96d0379`.
+- PR #15 was created as a draft, then later observed closed/merged by the repository owner into the DC-ML-05 branch at merge commit `5da7db97843563ca743d8d4b32507981aaa0c80d`; this implementation did not invoke a merge.
+- DC-ML-06 source branch head: `22c2f9cda76b962835b555e7167704fb21c31704` (includes the test include correction).
 - No main update, merge, force-push, branch deletion, or destructive operation was performed.
 
 ## Implemented in this branch
@@ -23,7 +25,9 @@
 
 - Existing DC-ML-05 host reference CI: run `49736245761` — SUCCESS.
 - Existing DC-ML-05 ASan/UBSan CI: run `49736245646` — SUCCESS.
-- DC-ML-06 tests added but not yet run at the time of this status document; new PR CI must establish results for the exact DC-ML-06 head.
+- DC-ML-06 host reference, benchmark, and converter CI: run `49737339549` — SUCCESS on commit `22c2f9cda76b962835b555e7167704fb21c31704`.
+- DC-ML-06 ASan/UBSan CI: run `49737339860` — SUCCESS on the same commit.
+- An earlier PR run on `f99e146566dbe8bba4b285fd7b17bfc70de2e746` failed because of an extra quote in the new test include; corrected on `22c2f9cda76b962835b555e7167704fb21c31704` and both push workflows passed.
 - Local host build and test: NOT RUN.
 - Real trained checkpoint conversion/loading: NOT RUN; no trained checkpoint was supplied for this task.
 - Real tokenizer implementation and reference-token comparison: NOT IMPLEMENTED / NOT RUN; `ITokenizer` remains application-supplied.
@@ -38,7 +42,7 @@ No quantized execution path is implemented. INT8/INT4/FP16 runtime kernels are n
 
 The converter SHA-256 is an integrity check, not a publisher signature. Authenticity still requires a trusted signed distribution manifest. No network fetch or model code execution is performed by the converter or Dreamcast runtime.
 
-## Next acceptance gates
+## Current correction PR\n\n- The follow-up branch `fix/dc-ml-06-aetherion-test-include` is based on the DC-ML-05 branch after the repository-owner merge of PR #15. It carries the compile correction so the merged DC-ML-06 source tree has the same test include as the passing CI head.\n- The follow-up pull request must remain Draft and unmerged.\n\n## Next acceptance gates
 
 1. Pass DC-ML-06 host, converter, and sanitizer CI on the exact PR head.
 2. Convert an identified real supported checkpoint and record its immutable source revision and source hashes.
