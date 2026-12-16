@@ -1,83 +1,43 @@
-# Building the official dc-tool host clients
+# KallistiOS dcload clients and console loaders
 
-The deployment targets use the host-side clients maintained by KallistiOS:
+The two official upstream projects each contain two distinct programs:
 
-| Transport | Host executable | Upstream project |
+| Transport | Host client | Dreamcast-side loader |
 |---|---|---|
-| Ethernet/BBA or LAN adapter | `dc-tool-ip` | `KallistiOS/dcload-ip` |
-| Coders Cable serial | `dc-tool-ser` | `KallistiOS/dcload-serial` |
+| Ethernet / BBA / LAN | `dc-tool-ip` | `dcload-ip` |
+| Coders Cable serial | `dc-tool-ser` | `dcload-serial` |
 
-The build script pins immutable upstream commits and compiles only
-`host-src/tool`; it does not rebuild or install the Dreamcast-side dcload
-loader. The resulting executables are installed locally under
-`build/dcload/bin`, never into `/usr/bin` or `/opt`, and no sudo is used.
+## Immutable source pins
 
-## Host prerequisites
+- `KallistiOS/dcload-ip`: `91724ed0ace4e0e57646f4c6f156f6a52f1ca495`
+- `KallistiOS/dcload-serial`: `8e3fb2044b237cb7e8e592a55485ec4d047344e1`
 
-Install a C compiler, Git, GNU Make, pkg-config, and libelf development files.
+Both upstream repositories include `COPYING`; these pinned source trees are GPL-2.0 licensed. Retain their license and copyright notices when redistributing derived binaries.
 
-- Debian/Ubuntu: `sudo apt install build-essential git make pkg-config libelf-dev`
-- Fedora/RHEL: `sudo dnf install gcc git make pkgconf-pkg-config elfutils-libelf-devel`
+## Host clients
 
-Then run:
+Install host build prerequisites (C compiler, Git, Make, pkg-config, and libelf development files), then run:
 
 ```sh
 make dc-tools
 ```
 
-The build checks out these exact source revisions:
+Only `host-src/tool` is built for the host. Binaries are placed in `build/dcload/bin`; no system-wide installation or sudo is used. The exact client source pins are recorded in `build/dcload/tool-revisions.json`.
 
-- dcload-ip: `91724ed0ace4e0e57646f4c6f156f6a52f1ca495`
-- dcload-serial: `8e3fb2044b237cb7e8e592a55485ec4d047344e1`
+## Dreamcast-side loaders
 
-The build requires network access for the first source checkout. Subsequent
-builds reuse the pinned source directories under `build/dcload-src`. Local
-source modifications are refused. Set `DCLOAD_SOURCE_DIR` or `DC_TOOL_DIR`
-to use alternate local directories.
-
-## Deploy
+Load the configured KOS environment and build the target loader projects:
 
 ```sh
-make deploy-ip DC_IP=192.168.1.42 ELF=path/to/program.elf
-make deploy-ser DC_PORT=/dev/ttyUSB0 ELF=path/to/program.elf
+source "$KOS_BASE/environ.sh"
+make dc-loaders KOS_BASE="$KOS_BASE"
 ```
 
-The deployment targets build the host clients first and prepend their local
-directory to PATH. Serial defaults to 57600 baud, the standard rate documented
-by dcload-serial. Higher rates must be selected explicitly after checking the
-USB-serial adapter and Dreamcast loader support. In particular, 1.5 Mbaud is
-not a safe universal default: the dcload-serial documentation describes
-adapter-dependent behavior at the highest rates.
+The script builds each upstream `target-src` and creates CDI packages under `build/dcload-loaders/`. It keeps loader binaries separate from the PC clients.
 
-## Important distinction: host client versus Dreamcast loader
+The upstream package inputs differ and are intentionally preserved:
 
-Building `dc-tool-ip` or `dc-tool-ser` only builds the PC-side client. The
-Dreamcast itself must already be booted into the matching dcload server:
+- dcload-ip: `target-src/1st_read/1st_read.bin`, with the upstream make-cdi flags including `-d romdisk`.
+- dcload-serial: `target-src/1st_read/loader.elf`, with the upstream make-cdi flags and no IP romdisk argument.
 
-- Ethernet uses a Dreamcast boot disc/image containing dcload-ip.
-- Coders Cable uses a Dreamcast boot disc/image containing dcload-serial.
-
-The client cannot create that console-side loader state by itself. CDI creation,
-loader booting, and physical-console operation remain separate acceptance
-gates.
-
-## Console test result
-
-The KallistiOS clients attach their console by default when invoked with
-`-x`; do not add `-n`, because that explicitly disables console/fileserver
-attachment. The target test must print exactly one complete line:
-
-```text
-TEST_PASS: optional detail
-```
-
-or:
-
-```text
-TEST_FAIL: reason
-```
-
-Then it must terminate or otherwise return control to dcload so the host
-client can finish and the runner can inspect its captured output. A transfer
-that merely succeeds is not a test pass. Validate this console round-trip with
-the actual loader version and hardware before claiming end-to-end acceptance.
+For detailed boot, wiring, network, serial, execution, and acceptance instructions see [DREAMCAST-HARDWARE-TEST.md](../../docs/DREAMCAST-HARDWARE-TEST.md).
