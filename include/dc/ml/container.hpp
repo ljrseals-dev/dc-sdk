@@ -19,8 +19,15 @@ struct ContainerTensor {
     std::uint64_t offset;
     std::uint64_t length;
 };
+struct ContainerConfig {
+    std::uint32_t layers=0, hidden_size=0, vocab_size=0, context_length=0;
+    std::uint32_t attention_heads=0, key_value_heads=0, feed_forward_size=0;
+    std::uint32_t normalization=0, position_encoding=0, activation=0;
+    float norm_epsilon=0.0f, rope_theta=0.0f;
+};
 struct DCM1Container {
     std::uint32_t architecture = 0;
+    ContainerConfig config;
     std::vector<ContainerTensor> tensors;
     std::uint64_t payload_offset = 0;
     std::uint64_t payload_length = 0;
