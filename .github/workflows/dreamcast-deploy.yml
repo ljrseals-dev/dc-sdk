@@ -1,0 +1,39 @@
+name: Dreamcast deployment runner tests
+
+on:
+  push:
+    paths:
+      - ".github/workflows/dreamcast-deploy.yml"
+      - "deploy/**"
+      - "test-runner/**"
+      - "Makefile"
+  pull_request:
+    paths:
+      - ".github/workflows/dreamcast-deploy.yml"
+      - "deploy/**"
+      - "test-runner/**"
+      - "Makefile"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dreamcast-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python sources
+        run: python -m compileall -q deploy test-runner
+      - name: Run offline deployment tests
+        run: make test-deploy

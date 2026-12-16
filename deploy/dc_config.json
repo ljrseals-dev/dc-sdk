@@ -1,0 +1,10 @@
+{
+  "transport": "ip",
+  "console_ip": "",
+  "serial_port": "/dev/ttyUSB0",
+  "serial_baud": 1500000,
+  "timeout_seconds": null,
+  "console_revision": "",
+  "adapter": "",
+  "host_interface": ""
+}
