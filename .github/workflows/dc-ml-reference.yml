@@ -1,4 +1,4 @@
-name: DC-ML reference operators
+name: DC-ML reference and model tests
 on:
   push:
     paths:
@@ -28,5 +28,5 @@ jobs:
           persist-credentials: false
       - name: Install host compiler
         run: sudo apt-get update && sudo apt-get install --yes g++ make
-      - name: Build and run portable reference tests
+      - name: Build and run portable reference and model tests
         run: make -C tests/ml test
