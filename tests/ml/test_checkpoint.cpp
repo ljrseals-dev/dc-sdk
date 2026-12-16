@@ -43,7 +43,7 @@ std::vector<std::uint8_t> fixture(const std::string& mutation={}) {
  if(mutation=="extra") add("unexpected.weight",{1});
  if(mutation=="dtype") r[0].dtype=2;
  if(mutation=="shape") r[0].shape={vocab,h+1};
- if(mutation=="untied") r[1].name="lm_head.weight";
+ 
  std::size_t manifest_len=0;
  for(auto& x:r) {
   std::size_t n=1; for(auto d:x.shape)n*=d;
@@ -68,6 +68,7 @@ std::vector<std::uint8_t> fixture(const std::string& mutation={}) {
   put64(b,p,x.off);p+=8;put64(b,p,x.len);p+=8;
   std::copy(x.name.begin(),x.name.end(),b.begin()+static_cast<std::ptrdiff_t>(p));p+=x.name.size();
  }
+ if(mutation=="untied" && r.size()>1) b[payload_off+static_cast<std::size_t>(r[1].off)] = 1U;
  const auto digest=sha256(b.data()+payload_off,payload_len);
  std::copy(digest.begin(),digest.end(),b.begin()+48);
  return b;
