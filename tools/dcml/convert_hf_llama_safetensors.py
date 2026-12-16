@@ -20,6 +20,7 @@ from typing import Dict, Iterable, Tuple
 
 HEADER_SIZE = 136
 MAX_HEADER = 64 * 1024 * 1024
+MAX_SOURCE_FILE = 2 * 1024 * 1024 * 1024
 ARCH_DECODER_ONLY = 1
 DTYPE_FP32 = 1
 
@@ -28,11 +29,20 @@ def fail(message: str) -> None:
     raise ValueError(message)
 
 
+def unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            fail(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 def read_json(path: Path) -> dict:
     raw = path.read_bytes()
     if len(raw) > MAX_HEADER:
         fail(f"metadata file exceeds {MAX_HEADER} bytes: {path.name}")
-    value = json.loads(raw.decode("utf-8"))
+    value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_json_object)
     if not isinstance(value, dict):
         fail(f"expected JSON object: {path.name}")
     return value
@@ -42,13 +52,15 @@ def parse_safetensors(path: Path) -> Dict[str, Tuple[str, Tuple[int, ...], bytes
     size = path.stat().st_size
     if size < 8:
         fail(f"truncated safetensors file: {path}")
+    if size > MAX_SOURCE_FILE:
+        fail(f"safetensors source exceeds {MAX_SOURCE_FILE} bytes: {path}")
     with path.open("rb") as stream:
         prefix = stream.read(8)
         header_size = struct.unpack("<Q", prefix)[0]
         if header_size == 0 or header_size > MAX_HEADER or header_size > size - 8:
             fail(f"invalid safetensors header length: {path}")
         header_raw = stream.read(header_size)
-        header = json.loads(header_raw.decode("utf-8"))
+        header = json.loads(header_raw.decode("utf-8"), object_pairs_hook=unique_json_object)
         if not isinstance(header, dict):
             fail("safetensors header must be an object")
         data_start = 8 + header_size
@@ -113,12 +125,16 @@ def discover_tensors(source: Path) -> Tuple[dict, dict, list]:
         weight_map = index.get("weight_map")
         if not isinstance(weight_map, dict) or not weight_map:
             fail("safetensors index has no valid weight_map")
+        if any(not isinstance(x, str) for x in weight_map.values()):
+            fail("invalid shard filename in index")
         shard_names = sorted(set(weight_map.values()))
-        if any(not isinstance(x, str) or Path(x).name != x for x in shard_names):
+        if any(Path(x).name != x for x in shard_names):
             fail("unsafe shard filename in index")
         tensors = {}
         for shard in shard_names:
             shard_path = config_path.parent / shard
+            if shard_path.resolve().parent != config_path.parent.resolve():
+                fail("shard path escapes checkpoint directory")
             for name, value in parse_safetensors(shard_path).items():
                 if name in tensors:
                     fail(f"duplicate tensor across shards: {name}")
@@ -128,6 +144,8 @@ def discover_tensors(source: Path) -> Tuple[dict, dict, list]:
         if set(weight_map) != set(tensors):
             fail("index references missing tensors or omits shard tensors")
         source_files = [config_path, index_path] + [config_path.parent / x for x in shard_names]
+        if sum(path.stat().st_size for path in source_files) > MAX_SOURCE_FILE:
+            fail(f"checkpoint source set exceeds {MAX_SOURCE_FILE} bytes")
     else:
         if not single_path.is_file():
             fail("expected model.safetensors or model.safetensors.index.json")
@@ -222,6 +240,10 @@ def expected_shapes(config: dict) -> Tuple[dict, dict]:
     if layers < 5 or hidden % heads or heads % kv_heads:
         fail("unsupported layer/head dimensions")
     head_dim = hidden // heads
+    if config.get("head_dim", head_dim) != head_dim:
+        fail("explicit head_dim conflicts with hidden_size / num_attention_heads")
+    if config.get("sliding_window") not in (None, 0):
+        fail("sliding-window attention is unsupported")
     if head_dim % 2:
         fail("RoPE requires an even head dimension")
     eps = config.get("rms_norm_eps")
