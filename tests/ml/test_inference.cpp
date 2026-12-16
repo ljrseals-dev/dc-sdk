@@ -92,6 +92,8 @@ int main() {
         estimate.required_bytes==estimate.total_runtime_bytes&&
         estimate.total_runtime_bytes>estimate.model_weight_bytes,
         "runtime estimate includes tokenizer and caller overhead");
+  check(estimate.total_runtime_bytes==estimate.model_weight_bytes+estimate.workspace_bytes+128U+4096U,
+        "required bytes include runtime overhead estimate");
   check(estimate.workspace_bytes==estimate.kv_cache_bytes+estimate.activation_bytes,
         "workspace estimate includes cache and activations");
   ModelConfig huge=c;huge.hidden_size=4294967294U;huge.attention_heads=1;

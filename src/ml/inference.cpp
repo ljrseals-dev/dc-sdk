@@ -99,7 +99,7 @@ MemoryEstimate estimate_memory(const ModelConfig& c,std::size_t tokenizer_bytes,
  const auto scratch=mul(scratch_floats,sizeof(float));
  const auto logits=mul(v,sizeof(float));
  const auto workspace=add(add(cache,scratch),logits);
- const auto total=add(add(weights,workspace),tokenizer_bytes);
+ const auto total=add(add(add(weights,workspace),tokenizer_bytes),runtime_overhead_bytes);
  MemoryEstimate out; out.model_weight_bytes=weights; out.kv_cache_bytes=cache;
  out.activation_bytes=add(scratch,logits); out.workspace_bytes=workspace;
  out.tokenizer_bytes=tokenizer_bytes; out.runtime_overhead_bytes=runtime_overhead_bytes;

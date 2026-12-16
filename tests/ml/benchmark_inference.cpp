@@ -74,7 +74,7 @@ int main() {
   <<" context="<<c.context_length<<" q_heads="<<c.attention_heads
   <<" kv_heads="<<c.key_value_heads<<" ffn="<<c.feed_forward_size<<"\n"
   <<"checkpoint_load_ms=NOT_RUN (no serialized trained checkpoint supplied)\n"
-  <<"model_construct_ms="<<model_construct_ms<<"\n"
+  <<"synthetic_model_setup_ms="<<model_construct_ms<<"\n"
   <<"workspace_init_ms="<<workspace_init_ms<<"\n"
   <<"prefill_prompt_tokens="<<prompt.size()<<" prefill_ms="<<prefill_ms<<"\n"
   <<"token_forward_count="<<token_count<<" token_loop_ms="<<token_loop_ms

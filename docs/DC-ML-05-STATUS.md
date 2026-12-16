@@ -20,7 +20,7 @@ The existing per-layer, token-major key/value arrays are retained. Writes append
 
 ## Memory accounting
 
-Workspace allocated bytes include actual cache, scratch and logits capacities. Active bytes include the live KV prefix, scratch capacity and logits storage; peak bytes track the maximum observed active count. The estimator uses checked add/multiply operations and separately reports weights, KV cache, activation/scratch/logits, workspace, tokenizer, caller-supplied runtime-overhead estimate and required/total bytes. The workspace reports allocated, active, peak and available bytes. It does not include KOS, executable/static data, stack, allocator metadata/fragmentation, video/audio or unrelated application allocations.
+Workspace allocated bytes include actual cache, scratch and logits capacities. Active bytes include the live KV prefix, scratch capacity and logits storage; peak bytes track the maximum observed active count. The estimator uses checked add/multiply operations and separately reports weights, KV cache, activation/scratch/logits, workspace, tokenizer, caller-supplied runtime-overhead estimate and required/total bytes. Required bytes include the supplied runtime-overhead estimate. The workspace reports allocated, active, peak and available bytes. It does not include KOS, executable/static data, stack, allocator metadata/fragmentation, video/audio or unrelated application allocations.
 
 ## Model evidence categories
 
