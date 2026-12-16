@@ -92,7 +92,7 @@ Expected console output includes:
 
 ```text
 DC-SDK-HARDWARE-SMOKE: startup
-TEST_PASS: KOS startup, stdio, scheduler sleep, and memory probe
+TEST_PASS: KOS startup, dcload debug I/O, scheduler sleep, and memory probe
 ```
 
 A failing memory probe prints exactly one `TEST_FAIL: ...` line. The application selects KOS debug I/O device `fs_dcload` with `dbgio_dev_select()`, emits the result with `dbgio_printf()`, flushes it with `dbgio_flush()`, and returns from `main` so normal KOS shutdown can return execution to dcload. The host runner accepts only one complete result marker and treats transfer success without that marker as failure.
