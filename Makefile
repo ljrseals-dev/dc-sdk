@@ -6,7 +6,7 @@ DC_PORT ?= /dev/ttyUSB0
 DC_BAUD ?= 57600
 DC_TOOL_DIR ?= $(CURDIR)/build/dcload/bin
 
-.PHONY: all examples engine-compat hardware-smoke verify-tools cdi clean help dc-tools dc-loaders deploy-ip deploy-ser test-deploy zero-host-check zero-build zero-test zero-iso
+.PHONY: all examples engine-compat hardware-smoke verify-tools cdi clean help dc-tools dc-loaders deploy-ip deploy-ser test-deploy zero-host-check zero-build zero-test zero-iso test-platform
 all: examples engine-compat
 
 examples:
@@ -55,6 +55,11 @@ deploy-ser: dc-tools
 test-deploy:
 	python3 -m unittest discover -s test-runner -p 'test_*.py'
 
+test-platform:
+	@mkdir -p build/tests
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -pedantic -I. tests/platform-system-contracts.cpp -o build/tests/platform-system-contracts
+	build/tests/platform-system-contracts
+
 clean:
 	$(MAKE) -C examples/engine-compat KOS_BASE="$(KOS_BASE)" clean
 	$(MAKE) -C examples/hardware-smoke KOS_BASE="$(KOS_BASE)" clean
@@ -70,6 +75,7 @@ help:
 	@echo "make deploy-ip DC_IP=<address>  Deploy and require console TEST_PASS"
 	@echo "make deploy-ser DC_PORT=<device> Deploy and require console TEST_PASS"
 	@echo "make test-deploy     Run offline deployment protocol and manifest tests"
+	@echo "make test-platform   Compile and run portable C++17 system contract tests"
 	@echo "make zero-host-check Check independent Zero host prerequisites"
 	@echo "make zero-build      Build the independent x86-64 Zero host project"
 	@echo "make zero-test       Run Zero verification suite"
