@@ -32,3 +32,6 @@ jobs:
         run: make -C tests/ml test
       - name: Build and run reproducible synthetic host benchmark
         run: make -C tests/ml benchmark
+
+      - name: Test safe safetensors conversion
+        run: python3 tests/ml/test_converter.py
