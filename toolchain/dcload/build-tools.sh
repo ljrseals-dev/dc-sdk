@@ -63,6 +63,7 @@ build_client() {
         HOSTLDFLAGS="${LDFLAGS:-}" \
         ELFLIB="$ELF_LIBDIR" \
         ELFINCLUDE="$ELF_INCLUDEDIR" \
+        TARGETCCVER=4 \
         TOOLINSTALLDIR="$BIN_DIR"
     [[ -x "$BIN_DIR/$binary" ]] || die "expected executable was not installed: $BIN_DIR/$binary"
     printf 'built: %s\n' "$BIN_DIR/$binary"
