@@ -28,9 +28,9 @@
 
 ## Validation
 
-- GitHub Actions run `49758811725` compiled all four ML test binaries and passed the existing reference and model tests, then failed in the new INT4 test because its synthetic INT4 matrix included values outside [-8, 7]. This was a test-fixture defect, not a compiler failure.
-- The INT4 fixture was corrected to valid signed-nibble values.
-- Subsequent FP16 KV cache execution and linking changes were committed after that run; no passing CI run for those latest commits is yet recorded.
+- GitHub Actions run `49758811725` compiled the initial test binaries and passed reference/model tests, then failed in the INT4 test because its fixture contained values outside [-8, 7]. The fixture was corrected.
+- Run `49759394067` then failed at compilation because the template declaration for the FP16 cache accessor contained a literal escaped newline. That source defect was corrected in commit `2930cb18aedc2b25e3f414c3f470f4a9873fa20e`.
+- A fresh push workflow run `49759511811` for the corrected head is queued. No passing result is claimed yet.
 - `make -C tests/ml test` was not run locally.
 - ASan/UBSan, KallistiOS/SH-4 build, ELF validation, emulator, physical Dreamcast, benchmarks, and numerical parity measurements: `NOT RUN`.
 
