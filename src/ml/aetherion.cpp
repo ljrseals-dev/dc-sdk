@@ -40,6 +40,11 @@ std::unique_ptr<AetherionRuntime> AetherionRuntime::load_dcm1(
     }
     try {
         tokenizer->validate_model_vocabulary(config.vocab_size);
+        const auto& special=tokenizer->metadata().special;
+        const std::int32_t ids[]={special.bos,special.eos,special.unknown};
+        for(const auto id:ids)
+            if(id < -1 || (id >= 0 && static_cast<std::uint32_t>(id) >= config.vocab_size))
+                throw std::out_of_range("tokenizer special token ID outside model vocabulary");
     } catch(const std::exception& error) {
         throw AetherionError(AetherionErrorCode::TokenizerMismatch,error.what());
     }
