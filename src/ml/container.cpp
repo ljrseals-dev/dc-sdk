@@ -49,8 +49,11 @@ Sha256Digest sha256(const std::uint8_t* data, std::size_t length) {
     if (!data && length) throw std::invalid_argument("null SHA-256 input");
     std::array<std::uint32_t,8> h = {{0x6a09e667U,0xbb67ae85U,0x3c6ef372U,0xa54ff53aU,
                                       0x510e527fU,0x9b05688cU,0x1f83d9abU,0x5be0cd19U}};
+    if (length > std::numeric_limits<std::size_t>::max() - 72U ||
+        length > std::numeric_limits<std::uint64_t>::max() / 8U)
+        throw std::length_error("SHA-256 input is too large");
     const std::uint64_t bit_length = static_cast<std::uint64_t>(length) * 8U;
-    const std::size_t blocks = (length + 9U + 63U) / 64U;
+    const std::size_t blocks = (length + 72U) / 64U;
     std::vector<std::uint8_t> padded(blocks * 64U, 0);
     if (length) std::memcpy(padded.data(), data, length);
     padded[length] = 0x80U;
@@ -157,10 +160,16 @@ DCM1Container parse_dcm1(const std::vector<std::uint8_t>& b) {
                 throw std::runtime_error("DCM1 tensor dimensions overflow");
             elements*=dim;
         }
-        const std::uint64_t bytes_per=t.dtype==ContainerDType::FP32?4U:
-            (t.dtype==ContainerDType::FP16?2U:1U);
-        if(elements>std::numeric_limits<std::uint64_t>::max()/bytes_per ||
-           elements*bytes_per!=t.length)
+        std::uint64_t expected_bytes=elements;
+        if (t.dtype==ContainerDType::FP32 || t.dtype==ContainerDType::FP16) {
+            const std::uint64_t width=t.dtype==ContainerDType::FP32?4U:2U;
+            if(elements>std::numeric_limits<std::uint64_t>::max()/width)
+                throw std::runtime_error("DCM1 tensor byte length overflow");
+            expected_bytes=elements*width;
+        } else if (t.dtype==ContainerDType::INT4) {
+            expected_bytes=elements/2U+elements%2U;
+        }
+        if(expected_bytes!=t.length)
             throw std::runtime_error("DCM1 tensor byte length mismatch");
         for(const auto& prior:out.tensors) if(prior.name==t.name)
             throw std::runtime_error("duplicate DCM1 tensor name");
