@@ -13,7 +13,7 @@
 namespace dc::ml {
 namespace {
 std::size_t checked_group_count(std::size_t columns, std::size_t group_size) {
-    if (group_size == 0) throw std::invalid_argument("INT8 group size is zero");
+    if (group_size == 0) throw std::invalid_argument("quantization group size is zero");
     return columns / group_size + (columns % group_size != 0 ? 1U : 0U);
 }
 }
@@ -112,10 +112,53 @@ void unpack_int4(const std::uint8_t* packed, std::size_t packed_size,
         const unsigned shift = (i & 1U) == 0U ? 0U : 4U;
         const std::uint8_t nibble = static_cast<std::uint8_t>(
             (packed[i / 2U] >> shift) & 0x0fU);
-        const std::int8_t decoded = nibble < 8U
+        values[i] = nibble < 8U
             ? static_cast<std::int8_t>(nibble)
             : static_cast<std::int8_t>(static_cast<int>(nibble) - 16);
-        values[i] = decoded;
+    }
+}
+
+void int4_matvec(const std::uint8_t* packed, std::size_t packed_bytes,
+                 std::size_t rows, std::size_t columns, std::size_t group_size,
+                 const float* scales, std::size_t scale_count,
+                 const float* input, std::size_t input_size,
+                 float* output, std::size_t output_size) {
+    if (!packed || !scales || !input || !output || rows == 0 || columns == 0)
+        throw std::invalid_argument("INT4 matvec received null or empty input");
+    if (input_size != columns || output_size < rows)
+        throw std::invalid_argument("INT4 matvec dimension mismatch");
+    if (rows > std::numeric_limits<std::size_t>::max() / columns)
+        throw std::length_error("INT4 matrix element count overflows size_t");
+    const std::size_t elements = rows * columns;
+    if (packed_bytes < packed_int4_size(elements))
+        throw std::invalid_argument("INT4 packed weight buffer is too small");
+    const std::size_t groups = checked_group_count(columns, group_size);
+    if (rows > std::numeric_limits<std::size_t>::max() / groups ||
+        scale_count != rows * groups)
+        throw std::invalid_argument("INT4 scale metadata count mismatch");
+
+    for (std::size_t row = 0; row < rows; ++row) {
+        double sum = 0.0;
+        for (std::size_t group = 0; group < groups; ++group) {
+            const float scale = scales[row * groups + group];
+            if (!std::isfinite(scale) || scale <= 0.0f)
+                throw std::invalid_argument("INT4 weight scale must be finite and positive");
+            const std::size_t begin = group * group_size;
+            const std::size_t remaining = columns - begin;
+            const std::size_t end = begin + (remaining < group_size ? remaining : group_size);
+            double partial = 0.0;
+            for (std::size_t col = begin; col < end; ++col) {
+                const std::size_t index = row * columns + col;
+                const unsigned shift = (index & 1U) == 0U ? 0U : 4U;
+                const std::uint8_t nibble = static_cast<std::uint8_t>(
+                    (packed[index / 2U] >> shift) & 0x0fU);
+                const int q = nibble < 8U ? static_cast<int>(nibble)
+                                          : static_cast<int>(nibble) - 16;
+                partial += static_cast<double>(q) * input[col];
+            }
+            sum += partial * static_cast<double>(scale);
+        }
+        output[row] = static_cast<float>(sum);
     }
 }
 
@@ -125,30 +168,25 @@ std::uint16_t float_to_fp16(float value) noexcept {
     const std::uint16_t sign = static_cast<std::uint16_t>((bits >> 16U) & 0x8000U);
     const std::uint32_t exponent = (bits >> 23U) & 0xffU;
     const std::uint32_t mantissa = bits & 0x7fffffU;
-
     if (exponent == 0xffU) {
         if (mantissa == 0U) return static_cast<std::uint16_t>(sign | 0x7c00U);
         std::uint16_t payload = static_cast<std::uint16_t>(mantissa >> 13U);
         if (payload == 0U) payload = 1U;
         return static_cast<std::uint16_t>(sign | 0x7c00U | payload | 0x0200U);
     }
-
     const int half_exponent = static_cast<int>(exponent) - 127 + 15;
     if (half_exponent >= 31) return static_cast<std::uint16_t>(sign | 0x7c00U);
-
     if (half_exponent <= 0) {
         if (half_exponent < -10) return sign;
         const std::uint32_t significand = mantissa | 0x800000U;
         const unsigned shift = static_cast<unsigned>(14 - half_exponent);
         std::uint32_t rounded = significand >> shift;
-        const std::uint32_t remainder_mask = (1U << shift) - 1U;
-        const std::uint32_t remainder = significand & remainder_mask;
+        const std::uint32_t remainder = significand & ((1U << shift) - 1U);
         const std::uint32_t halfway = 1U << (shift - 1U);
         if (remainder > halfway || (remainder == halfway && (rounded & 1U)))
             ++rounded;
         return static_cast<std::uint16_t>(sign | rounded);
     }
-
     std::uint32_t half_mantissa = mantissa >> 13U;
     const std::uint32_t remainder = mantissa & 0x1fffU;
     if (remainder > 0x1000U ||
@@ -182,9 +220,8 @@ float fp16_to_float(std::uint16_t value) noexcept {
                 --unbiased;
             }
             mantissa &= 0x03ffU;
-            bits = sign |
-                (static_cast<std::uint32_t>(unbiased + 127) << 23U) |
-                (mantissa << 13U);
+            bits = sign | (static_cast<std::uint32_t>(unbiased + 127) << 23U) |
+                   (mantissa << 13U);
         }
     } else if (exponent == 0x1fU) {
         bits = sign | 0x7f800000U | (mantissa << 13U);
