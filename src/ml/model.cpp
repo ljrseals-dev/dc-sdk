@@ -62,7 +62,7 @@ void validate_weights(const ModelConfig& c, const ModelWeights& w) {
 }
 } // namespace
 
-KVCache::KVCache(const ModelConfig& config) {
+KVCache::KVCache(const ModelConfig& config) : config_(config) {
     if (!config.valid())
         throw std::invalid_argument("cannot allocate KV cache for invalid config");
     capacity_ = config.context_length;
@@ -105,7 +105,18 @@ KVCache TransformerModel::make_cache() const {
 std::vector<float> TransformerModel::forward(std::uint32_t token, KVCache& cache) const {
     if (token >= config_.vocab_size)
         throw std::out_of_range("input token is outside model vocabulary");
-    if (cache.capacity_ != config_.context_length ||
+    const auto& cc=cache.config_;
+    if (cc.architecture!=config_.architecture || cc.layers!=config_.layers ||
+        cc.hidden_size!=config_.hidden_size || cc.vocab_size!=config_.vocab_size ||
+        cc.context_length!=config_.context_length ||
+        cc.attention_heads!=config_.attention_heads ||
+        cc.key_value_heads!=config_.key_value_heads ||
+        cc.feed_forward_size!=config_.feed_forward_size ||
+        cc.norm_epsilon!=config_.norm_epsilon || cc.rope_theta!=config_.rope_theta ||
+        cc.normalization!=config_.normalization ||
+        cc.position_encoding!=config_.position_encoding ||
+        cc.activation!=config_.activation || cc.weight_type!=config_.weight_type ||
+        cache.capacity_ != config_.context_length ||
         cache.kv_width_ != kv_width_ || cache.layers_.size() != config_.layers)
         throw std::invalid_argument("KV cache does not match model configuration");
     if (cache.length_ >= cache.capacity_)
