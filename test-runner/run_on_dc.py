@@ -31,15 +31,19 @@ def load_config(path: Path) -> dict:
 
 
 def parse_console_result(output: str) -> tuple[str, str]:
-    matches = list(RESULT_LINE.finditer(output))
-    if len(matches) != 1:
+    marker_lines = [
+        line.strip() for line in output.splitlines()
+        if "TEST_PASS" in line or "TEST_FAIL" in line
+    ]
+    if len(marker_lines) != 1:
         raise ValueError(
             "console must emit exactly one complete TEST_PASS or TEST_FAIL line; "
-            f"found {len(matches)}"
+            f"found {len(marker_lines)} candidate lines"
         )
-    status = matches[0].group(1)
-    detail = matches[0].group(0)
-    return status, detail
+    match = re.fullmatch(r"TEST_(PASS|FAIL)(?::[ \\t].*)?", marker_lines[0])
+    if match is None:
+        raise ValueError(f"malformed console result line: {marker_lines[0]!r}")
+    return match.group(1), marker_lines[0]
 
 
 def build_parser() -> argparse.ArgumentParser:
