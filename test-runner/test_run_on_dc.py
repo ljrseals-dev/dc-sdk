@@ -61,6 +61,10 @@ class ConsoleProtocolTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             RUNNER.parse_console_result("TEST_PASS\nTEST_FAIL\n")
 
+    def test_valid_plus_malformed_marker_rejected(self):
+        with self.assertRaises(ValueError):
+            RUNNER.parse_console_result("TEST_PASS\\nTEST_FAIL extra\\n")
+
 
 if __name__ == "__main__":
     unittest.main()
