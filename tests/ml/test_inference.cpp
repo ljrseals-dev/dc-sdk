@@ -79,9 +79,12 @@ int main() {
   check(first.tokens==second.tokens&&first.tokens.size()==2,"greedy generation deterministic");
   check(workspace.cache_length()==3,"incremental generation reuses cache");
   GenerationOptions eos;eos.max_new_tokens=4;eos.eos_token_id=3;
+  std::size_t streamed_tokens=0;
   eos.sampler=[](const std::vector<float>&){return 3U;};
+  eos.token_callback=[&](std::uint32_t){++streamed_tokens;};
   const auto ended=session.generate(prompt,eos,workspace);
-  check(ended.eos_reached&&ended.tokens.size()==1,"EOS terminates generation");
+  check(ended.eos_reached&&ended.tokens.size()==1&&streamed_tokens==1,
+        "EOS terminates generation and token callback streams output");
   GenerationOptions limited;limited.max_new_tokens=10;limited.eos_token_id=3;
   limited.sampler=[](const std::vector<float>&){return 1U;};
   const auto overflow=session.generate({0,1,2,3,0,1,2,3},limited,workspace);

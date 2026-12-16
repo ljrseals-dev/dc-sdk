@@ -37,6 +37,7 @@ struct GenerationOptions {
  std::size_t max_new_tokens=32;
  std::uint32_t eos_token_id=0;
  std::function<std::uint32_t(const std::vector<float>&)> sampler;
+ std::function<void(std::uint32_t)> token_callback;
 };
 struct GenerationResult {
  std::vector<std::uint32_t> tokens;

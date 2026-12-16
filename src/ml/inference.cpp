@@ -74,6 +74,7 @@ GenerationResult GenerationSession::generate(const std::vector<std::uint32_t>& p
   const auto token=options.sampler?options.sampler(w.logits_):model_.select_greedy(logits);
   if(token>=model_.config().vocab_size) throw std::out_of_range("sampler returned token outside model vocabulary");
   result.tokens.push_back(token);
+  if(options.token_callback) options.token_callback(token);
   if(token==options.eos_token_id) { result.eos_reached=true; break; }
   if(i+1U<limit) model_.forward_into(token,w.cache_,w.scratch_,w.logits_);
   w.update_peak();
