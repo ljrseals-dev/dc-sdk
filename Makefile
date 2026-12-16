@@ -3,10 +3,13 @@ KOS_BASE ?= $(CURDIR)/kos
 ELF ?= examples/engine-compat/engine-compat.elf
 DC_IP ?=
 DC_PORT ?= /dev/ttyUSB0
-DC_BAUD ?= 1500000
+# Upstream dcload-serial documents 57600 as the standard interoperable rate.
+# Increase only after confirming the adapter supports the SH-4 generated baud.
+DC_BAUD ?= 57600
+DC_TOOL_DIR ?= $(CURDIR)/build/dcload/bin
 
 .PHONY: all examples engine-compat verify-tools cdi clean help \
-        deploy-ip deploy-ser test-deploy \
+        dc-tools deploy-ip deploy-ser test-deploy \
         zero-host-check zero-build zero-test zero-iso
 
 all: examples engine-compat
@@ -45,15 +48,19 @@ zero-iso:
 	@bash toolchain/zero-host/check.sh --iso
 	$(MAKE) -C zero iso
 
+# Build the official upstream host clients into this checkout; never sudo-install.
+dc-tools:
+	DC_TOOL_DIR="$(abspath $(DC_TOOL_DIR))" bash toolchain/dcload/build-tools.sh
+
 # A completed dc-tool command is not a test pass: the console must emit
 # exactly one TEST_PASS or TEST_FAIL result line.
-deploy-ip:
+deploy-ip: dc-tools
 	@test -n "$(DC_IP)" || { echo "set DC_IP=<Dreamcast IP>"; exit 2; }
-	python3 test-runner/run_on_dc.py --transport ip --ip "$(DC_IP)" --elf "$(ELF)" \
+	PATH="$(abspath $(DC_TOOL_DIR)):$$PATH" python3 test-runner/run_on_dc.py --transport ip --ip "$(DC_IP)" --elf "$(ELF)" \
 		--manifest build/artifacts/deployment-ip.json --log build/artifacts/deploy-ip.log
 
-deploy-ser:
-	python3 test-runner/run_on_dc.py --transport serial --port "$(DC_PORT)" --baud "$(DC_BAUD)" --elf "$(ELF)" \
+deploy-ser: dc-tools
+	PATH="$(abspath $(DC_TOOL_DIR)):$$PATH" python3 test-runner/run_on_dc.py --transport serial --port "$(DC_PORT)" --baud "$(DC_BAUD)" --elf "$(ELF)" \
 		--manifest build/artifacts/deployment-serial.json --log build/artifacts/deploy-serial.log
 
 test-deploy:
@@ -67,8 +74,9 @@ help:
 	@echo "make               Build SDK examples and engine compatibility scaffold"
 	@echo "make verify-tools  Check Dreamcast compiler and CDI packager"
 	@echo "make cdi           Build and package the Dreamcast compatibility scaffold"
-	@echo "make deploy-ip DC_IP=<address>  Deploy and require console TEST_PASS"
-	@echo "make deploy-ser DC_PORT=<device> Deploy and require console TEST_PASS"
+	@echo "make dc-tools      Build pinned upstream dc-tool-ip and dc-tool-ser"
+	@echo "make deploy-ip DC_IP=<address>  Build tools, deploy and require console TEST_PASS"
+	@echo "make deploy-ser DC_PORT=<device> Build tools, deploy and require console TEST_PASS"
 	@echo "make test-deploy   Run offline deployment protocol tests"
 	@echo "make zero-host-check  Check Zero host prerequisites and submodule pin"
 	@echo "make zero-build    Build the independent x86-64 Zero host project"
