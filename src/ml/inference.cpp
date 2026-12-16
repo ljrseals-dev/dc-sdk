@@ -82,7 +82,7 @@ GenerationResult GenerationSession::generate(const std::vector<std::uint32_t>& p
  result.cache_tokens=w.cache_.length();
  return result;
 }
-MemoryEstimate estimate_memory(const ModelConfig& c,std::size_t tokenizer_bytes) {
+MemoryEstimate estimate_memory(const ModelConfig& c,std::size_t tokenizer_bytes,std::size_t runtime_overhead_bytes) {
  if(!c.valid()||c.weight_type!=DataType::FP32)
   throw std::invalid_argument("memory estimator supports valid FP32 configurations only");
  const std::size_t h=c.hidden_size,v=c.vocab_size,f=c.feed_forward_size;
@@ -102,7 +102,8 @@ MemoryEstimate estimate_memory(const ModelConfig& c,std::size_t tokenizer_bytes)
  const auto total=add(add(weights,workspace),tokenizer_bytes);
  MemoryEstimate out; out.model_weight_bytes=weights; out.kv_cache_bytes=cache;
  out.activation_bytes=add(scratch,logits); out.workspace_bytes=workspace;
- out.tokenizer_bytes=tokenizer_bytes; out.total_runtime_bytes=total; out.context_tokens=c.context_length;
+ out.tokenizer_bytes=tokenizer_bytes; out.runtime_overhead_bytes=runtime_overhead_bytes;
+ out.required_bytes=total; out.total_runtime_bytes=total; out.context_tokens=c.context_length;
  return out;
 }
 } // namespace dc::ml

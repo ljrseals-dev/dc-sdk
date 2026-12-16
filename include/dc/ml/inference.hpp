@@ -20,6 +20,7 @@ public:
  std::size_t cache_capacity() const noexcept { return cache_.capacity(); }
  std::size_t capacity_bytes() const noexcept { return capacity_bytes_; }
  std::size_t used_bytes() const noexcept;
+ std::size_t available_bytes() const noexcept { return capacity_bytes_>used_bytes()?capacity_bytes_-used_bytes():0; }
  std::size_t allocated_bytes() const noexcept;
  std::size_t active_bytes() const noexcept { return used_bytes(); }
  std::size_t peak_bytes() const noexcept { return peak_bytes_; }
@@ -55,9 +56,11 @@ private:
 };
 struct MemoryEstimate {
  std::size_t model_weight_bytes=0,kv_cache_bytes=0,activation_bytes=0;
- std::size_t workspace_bytes=0,tokenizer_bytes=0,total_runtime_bytes=0,context_tokens=0;
+ std::size_t workspace_bytes=0,tokenizer_bytes=0,runtime_overhead_bytes=0;
+ std::size_t required_bytes=0,total_runtime_bytes=0,context_tokens=0;
 };
-MemoryEstimate estimate_memory(const ModelConfig& config,std::size_t tokenizer_bytes=0);
+MemoryEstimate estimate_memory(const ModelConfig& config,std::size_t tokenizer_bytes=0,
+                                std::size_t runtime_overhead_bytes=0);
 class InferenceBackend {
 public:
  virtual ~InferenceBackend()=default;

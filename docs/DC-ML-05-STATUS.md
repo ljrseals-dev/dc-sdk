@@ -10,7 +10,7 @@
 
 ## Workspace implementation
 
-The workspace now owns a per-session KV cache, hidden-state buffers, normalized activations, Q/K/V, attention scores/output, projection buffers, SwiGLU gate/up/hidden buffers, down-projection scratch and logits. These vectors are sized during workspace initialization. `TransformerModel::forward_into` writes into the provided scratch and logits buffers; `InferenceWorkspace::forward_token` exposes the reusable path. The old allocating `forward` API remains as a wrapper.
+The workspace now owns a per-session KV cache, hidden-state buffers, normalized activations, Q/K/V, attention scores/output, projection buffers, SwiGLU gate/up/hidden buffers, down-projection scratch and logits. KV cache storage is one contiguous allocation per layer, split into token-major K and V regions. These vectors are sized during workspace initialization. `TransformerModel::forward_into` writes into the provided scratch and logits buffers; `InferenceWorkspace::forward_token` exposes the reusable path. The old allocating `forward` API remains as a wrapper.
 
 Generation reserves its returned token vector before entering the generation loop. Application sampling callbacks are outside the allocation guarantee. The allocation test instruments global C++ allocation operators and measures repeated steady-state `forward_token` calls after warmup. It does not claim that all setup, result reservation, callbacks, model loading, or application code is allocation-free.
 
@@ -46,7 +46,7 @@ The SH-4 backend remains unoptimized. The next evidence gates are: identify the 
 
 - DC-ML-04 base host run: 49733124113 — SUCCESS.
 - DC-ML-04 base ASan/UBSan run: 49733124123 — SUCCESS.
-- DC-ML-05 host reference run 49735120519 — SUCCESS on commit `db7adb5083aaa43f66bccf755a236d12798118c9`.
-- DC-ML-05 ASan/UBSan run 49735120517 — status to be updated after completion.
+- DC-ML-05 host reference run 49735120519 — SUCCESS on commit `db7adb5083aaa43f66bccf755a236d12798118c9`. Subsequent benchmark/contiguous-cache changes require a fresh CI run.
+- DC-ML-05 ASan/UBSan run 49735120517 — SUCCESS on commit `db7adb5083aaa43f66bccf755a236d12798118c9`.
 - Local build: NOT RUN.
 - KallistiOS/SH-4, emulator, physical hardware: NOT RUN.

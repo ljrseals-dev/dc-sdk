@@ -69,14 +69,14 @@ KVCache::KVCache(const ModelConfig& c):config_(c) {
  if(!c.valid()) throw std::invalid_argument("cannot allocate KV cache for invalid config");
  capacity_=c.context_length;
  kv_width_=checked_mul(c.key_value_heads,c.hidden_size/c.attention_heads);
- const auto layer_values=checked_mul(capacity_,kv_width_);
+ const auto layer_values=checked_mul(checked_mul(capacity_,kv_width_),2U);
  layers_.resize(c.layers);
- for(auto& layer:layers_) { layer.keys.resize(layer_values); layer.values.resize(layer_values); }
+ for(auto& layer:layers_) layer.storage.resize(layer_values);
 }
 void KVCache::reset() noexcept { length_=0; }
 std::size_t KVCache::allocated_bytes() const noexcept {
  std::size_t total=0;
- for(const auto& layer:layers_) total+=(layer.keys.capacity()+layer.values.capacity())*sizeof(float);
+ for(const auto& layer:layers_) total+=layer.storage.capacity()*sizeof(float);
  return total;
 }
 TransformerModel::TransformerModel(ModelConfig c,ModelWeights w):config_(std::move(c)),weights_(std::move(w)) {
@@ -124,14 +124,16 @@ void TransformerModel::forward_into(std::uint32_t token,KVCache& cache,
   ops::rope(s.q.data(),s.k.data(),config_.attention_heads,config_.key_value_heads,
             head_dim_,pos,config_.rope_theta);
   const auto offset=pos*kv_width_;
-  std::copy_n(s.k.data(),kv_width_,state.keys.data()+offset);
-  std::copy_n(s.v.data(),kv_width_,state.values.data()+offset);
+  float* const key_base=state.storage.data();
+  float* const value_base=key_base+cache.capacity_*kv_width_;
+  std::copy_n(s.k.data(),kv_width_,key_base+offset);
+  std::copy_n(s.v.data(),kv_width_,value_base+offset);
   std::fill_n(s.attended.data(),h,0.0f);
   const std::size_t tokens=pos+1U;
   for(std::size_t head=0;head<config_.attention_heads;++head) {
    const std::size_t kv_head=head/group;
    for(std::size_t t=0;t<tokens;++t) {
-    const float* key=state.keys.data()+t*kv_width_+kv_head*head_dim_;
+    const float* key=key_base+t*kv_width_+kv_head*head_dim_;
     double dot=0.0;
     for(std::size_t j=0;j<head_dim_;++j)
      dot+=static_cast<double>(s.q[head*head_dim_+j])*key[j];
@@ -141,7 +143,7 @@ void TransformerModel::forward_into(std::uint32_t token,KVCache& cache,
    for(std::size_t j=0;j<head_dim_;++j) {
     double sum=0.0;
     for(std::size_t t=0;t<tokens;++t) {
-     const float* value=state.values.data()+t*kv_width_+kv_head*head_dim_;
+     const float* value=value_base+t*kv_width_+kv_head*head_dim_;
      sum+=static_cast<double>(s.scores[t])*value[j];
     }
     s.attended[head*head_dim_+j]=static_cast<float>(sum);

@@ -33,7 +33,7 @@ public:
  std::size_t allocated_bytes() const noexcept;
 private:
  friend class TransformerModel;
- struct LayerCache { std::vector<float> keys,values; };
+ struct LayerCache { std::vector<float> storage; };
  ModelConfig config_;
  std::size_t capacity_=0,length_=0,kv_width_=0;
  std::vector<LayerCache> layers_;
