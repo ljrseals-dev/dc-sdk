@@ -4,43 +4,43 @@
 
 - Repository: `ljrseals-dev/dc-sdk`.
 - Base: `main` at `e9bb770d1597b7e5276272e01354a36d7b60066c`.
-- Prior PR #18 is reported by GitHub as merged at that SHA; live PR metadata was checked and showed `closed`, `merged=true`.
 - Follow-up branch: `feat/dc-ml-09-int4-fp16-memory-primitives`.
 - Follow-up PR: #19, draft, open, not merged.
-- Latest recorded branch head before the memory-planning additions: `eadfbb7e447fc85672cf250f826b99480cac7d0f`; the branch has since advanced with memory estimator and documentation commits.
-- Main was not directly modified by this follow-up. No force-push, history rewrite, branch deletion, or merge was performed for this follow-up.
+- Main remains untouched by this follow-up. No force-push, history rewrite, branch deletion, or merge.
 
-## Implemented on this follow-up branch
+## Implemented on this branch
 
-- Retained the merged grouped INT8 matrix-vector primitive.
-- Added signed two's-complement INT4 low-nibble-first packing and unpacking.
-- Defined odd-count padding: unused high nibble in the final byte is zero.
-- Added allocation-free grouped INT4 matrix-vector execution with per-row/per-group FP32 scales.
-- Added IEEE-754 binary32/binary16 conversion with round-to-nearest, ties-to-even, including subnormal, infinity, NaN, and signed-zero handling.
-- Added checked decoder memory planning for FP32/FP16/INT8/INT4 weight payloads, quantization scale metadata, FP32/FP16 KV cache storage, and a conservative scratch-vector allowance.
-- Expanded `tests/ml/test_quantized.cpp` and added `tests/ml/test_memory.cpp`; both are integrated into `tests/ml/Makefile`.
-- Updated quantization documentation to distinguish implemented primitives and planning estimates from artifact/runtime integration.
+- Grouped signed INT8 matrix-vector primitive with symmetric/asymmetric grouped weight scales.
+- Signed two's-complement INT4 low-nibble-first pack/unpack and allocation-free grouped INT4 matrix-vector execution.
+- IEEE-754 binary32/binary16 conversion with ties-to-even rounding and subnormal, signed-zero, infinity, and NaN handling.
+- Selectable FP32/FP16 KV cache storage integrated into transformer forward execution. FP16 mode stores key/value cache entries as binary16 and converts them to FP32 for attention accumulation; FP32 remains the default.
+- Checked decoder memory estimate for FP32/FP16/INT8/INT4 weight payloads, grouped scales, FP32/FP16 KV cache, and scratch allowance.
+- Tests added for INT4 range/round-trip/matvec, FP16 conversion edge cases, memory sizing, and FP16 KV cache forward path.
+- Makefile links the FP16 conversion implementation into model tests.
 
-## DC-ML-08 reconciliation
+## Compatibility and limitations
 
-The branch `feat/dc-ml-08-streaming-real-checkpoint` resolves to the original base SHA `09a45e0ca404f0d4e7cef67156cebe924693f7d8`. The inspected main tree has no separate DC-ML-08 converter/parser or concrete tokenizer contract. Main's transformer remains FP32-only. Therefore those prerequisites remain `NOT VERIFIED / NOT PRESENT ON MAIN`; this branch does not invent replacement formats or APIs.
+- Existing FP32 transformer weights and default FP32 KV behavior are preserved.
+- FP16 KV is an actual execution path; FP16 model weights are not.
+- The memory estimator is a planning estimate, not an allocator-enforced runtime budget.
+- INT8/INT4 kernels are primitives and are not yet connected to transformer tensor storage/projections.
+- The quantized DCM1 artifact format and DC-ML-08 converter/tokenizer/checkpoint contract are not present on the inspected main ancestry. No replacement wire format is invented here.
 
 ## Validation
 
-- GitHub source, branch, PR and comparison inspection: completed.
-- `make -C tests/ml test`: `NOT RUN` locally.
-- PR #19 workflow runs and commit statuses: none visible at the last query; re-check current head.
-- ASan/UBSan: `NOT RUN`.
-- KallistiOS/SH-4 compile, ELF validation, emulator, and physical Dreamcast: `NOT RUN`.
-- Benchmarks and FP32 parity: `NOT RUN`.
+- GitHub Actions run `49758811725` compiled all four ML test binaries and passed the existing reference and model tests, then failed in the new INT4 test because its synthetic INT4 matrix included values outside [-8, 7]. This was a test-fixture defect, not a compiler failure.
+- The INT4 fixture was corrected to valid signed-nibble values.
+- Subsequent FP16 KV cache execution and linking changes were committed after that run; no passing CI run for those latest commits is yet recorded.
+- `make -C tests/ml test` was not run locally.
+- ASan/UBSan, KallistiOS/SH-4 build, ELF validation, emulator, physical Dreamcast, benchmarks, and numerical parity measurements: `NOT RUN`.
 
 ## Remaining DC-ML-09 gates
 
-- Versioned quantized artifact format and DCM1 compatibility tests.
-- Streaming checkpoint converter and real checkpoint provenance.
-- FP16 model storage/execution and INT4 artifact storage/loading.
-- Quantized weights integrated into embeddings, Q/K/V, attention output, SwiGLU, final norm, and vocabulary projection.
-- Quantized KV cache, runtime-enforced memory budgets, and sliding-window behavior.
-- SH-4 optimization and end-to-end quantized generation.
+- Versioned DCM1 quantized parser/writer and backward-compatible dispatch.
+- Streaming checkpoint converter, real checkpoint provenance, and concrete tokenizer integration.
+- FP16 model-weight storage/execution and INT4 artifact/model loading.
+- Integrate quantized weights into embeddings, Q/K/V, attention output, SwiGLU, final norm, and vocabulary projection.
+- Quantized KV cache, runtime-enforced memory budget, and sliding-window semantics.
+- SH-4-specific tuning, target validation, benchmarks, and end-to-end quantized autoregressive generation.
 
-Status: `PARTIAL`. The INT4 and FP16 primitives plus memory estimator extend the implementation foundation; they do not make the Dreamcast transformer quantized or deployment-ready.
+Status: `PARTIAL`. FP16 KV execution is now integrated, but the complete quantized transformer runtime is not.
