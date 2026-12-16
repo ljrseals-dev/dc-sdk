@@ -69,28 +69,27 @@ DecoderMemoryEstimate estimate_decoder_memory(
             scale_count = checked_add(scale_count, groups_for(rows, columns, group_size));
     };
 
-    add_tensor(vocab, h); // token embeddings
-    add_tensor(1, h);     // final norm
-    add_tensor(vocab, h); // vocabulary projection
+    add_tensor(vocab, h);
+    add_tensor(1, h);
+    add_tensor(vocab, h);
     for (std::size_t layer = 0; layer < layers; ++layer) {
-        add_tensor(1, h);       // attention norm
-        add_tensor(h, h);       // query
-        add_tensor(kv_width, h);// key
-        add_tensor(kv_width, h);// value
-        add_tensor(h, h);       // attention output
-        add_tensor(1, h);       // feed-forward norm
-        add_tensor(ff, h);      // gate
-        add_tensor(ff, h);      // up
-        add_tensor(h, ff);      // down
+        add_tensor(1, h);
+        add_tensor(h, h);
+        add_tensor(kv_width, h);
+        add_tensor(kv_width, h);
+        add_tensor(h, h);
+        add_tensor(1, h);
+        add_tensor(ff, h);
+        add_tensor(ff, h);
+        add_tensor(h, ff);
     }
 
     DecoderMemoryEstimate result;
     result.parameter_count = params;
-    if (weight_type == DataType::INT4) {
-        result.weight_payload_bytes = packed_int4_size(params);
-    } else {
+    if (weight_type == DataType::INT4)
+        result.weight_payload_bytes = params / 2U + params % 2U;
+    else
         result.weight_payload_bytes = checked_mul(params, scalar);
-    }
     result.weight_scale_bytes = quantized ? checked_mul(scale_count, sizeof(float)) : 0;
 
     const std::size_t kv_elements = checked_mul(
@@ -98,8 +97,7 @@ DecoderMemoryEstimate estimate_decoder_memory(
     result.kv_cache_bytes = checked_mul(
         kv_elements, kv_type == DataType::FP32 ? 4U : 2U);
 
-    // Conservative upper bound for simultaneously live forward-pass vectors:
-    // 8*hidden + 2*KV-width + 3*FF-width + context scores + vocabulary logits.
+    // Conservative upper bound for simultaneously live forward-pass vectors.
     std::size_t scratch_floats = checked_mul(8U, h);
     scratch_floats = checked_add(scratch_floats, checked_mul(2U, kv_width));
     scratch_floats = checked_add(scratch_floats, checked_mul(3U, ff));
