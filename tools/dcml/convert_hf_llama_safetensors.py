@@ -271,22 +271,29 @@ def convert(source: Path, output: Path, source_id: str, max_bytes: int) -> dict:
         missing = sorted(set(shapes) - set(mapped))
         extra = sorted(set(mapped) - set(shapes))
         fail(f"tensor set mismatch; missing={missing[:8]} extra={extra[:8]}")
-    converted = {}
+    estimated_payload = 0
     for name, shape in shapes.items():
         dtype, actual_shape, raw = mapped[name]
         if actual_shape != shape:
             fail(f"shape mismatch for {name}: got {actual_shape}, expected {shape}")
-        converted[name] = f32_payload(dtype, shape, raw, name)
-    if converted["embed_tokens.weight"] != converted["lm_head.weight"]:
-        fail("tied embedding and output tensors are not identical")
-    names = sorted(converted)
+        tensor_bytes = math.prod(shape) * 4
+        estimated_payload = align16(estimated_payload) + tensor_bytes
+        if estimated_payload > max_bytes:
+            fail(f"converted payload exceeds configured limit ({max_bytes} bytes)")
+    names = sorted(shapes)
     manifest = bytearray()
     payload = bytearray()
+    embedding_copy = None
     for name in names:
+        dtype, shape, raw = mapped[name]
+        data = f32_payload(dtype, shape, raw, name)
+        if name == "embed_tokens.weight":
+            embedding_copy = data
+        elif name == "lm_head.weight" and data != embedding_copy:
+            fail("tied embedding and output tensors are not identical")
         encoded = name.encode("utf-8")
         if not encoded or len(encoded) > 65535:
             fail(f"invalid tensor name length: {name}")
-        data = converted[name]
         while len(payload) % 16:
             payload.append(0)
         offset = len(payload)
@@ -298,8 +305,6 @@ def convert(source: Path, output: Path, source_id: str, max_bytes: int) -> dict:
         manifest.extend(struct.pack("<" + "I" * len(dims), *dims))
         manifest.extend(struct.pack("<QQ", offset, len(data)))
         manifest.extend(encoded)
-        if len(payload) > max_bytes:
-            fail(f"converted payload exceeds configured limit ({max_bytes} bytes)")
     payload_offset = align16(HEADER_SIZE + len(manifest))
     file_bytes = bytearray(payload_offset + len(payload))
     file_bytes[:4] = b"DCM1"
