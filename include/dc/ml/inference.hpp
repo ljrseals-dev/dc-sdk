@@ -22,6 +22,7 @@ public:
     std::size_t used_bytes() const noexcept;
 private:
     friend class GenerationSession;
+    ModelConfig config_;
     KVCache cache_;
     std::vector<float> logits_;
     std::size_t capacity_bytes_=0;
