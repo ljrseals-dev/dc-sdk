@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include "dc/ml/aetherion.hpp"
-#include "dc/ml/checkpoint.hpp""
+#include "dc/ml/checkpoint.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
