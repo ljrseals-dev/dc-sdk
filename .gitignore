@@ -1,0 +1,7 @@
+# Build products and captured console evidence
+/build/
+/**/build/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
