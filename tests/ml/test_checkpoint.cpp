@@ -3,11 +3,13 @@
  * Copyright (c) Lewis James Seals Jr.
  * SPDX-License-Identifier: MIT
  */
-#include "dc/ml/checkpoint.hpp"
+#include "dc/ml/aetherion.hpp"
+#include "dc/ml/checkpoint.hpp""
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -74,6 +76,31 @@ std::vector<std::uint8_t> fixture(const std::string& mutation={}) {
  std::copy(digest.begin(),digest.end(),b.begin()+48);
  return b;
 }
+class FixtureTokenizer final : public ITokenizer {
+public:
+ explicit FixtureTokenizer(std::uint32_t vocab=4) {
+  metadata_.implementation="fixture";
+  metadata_.vocabulary_id="fixture-v1";
+  metadata_.vocabulary_size=vocab;
+  metadata_.special.bos=1;
+  metadata_.special.eos=3;
+ }
+ const TokenizerMetadata& metadata() const noexcept override { return metadata_; }
+ std::vector<std::uint32_t> encode(std::string_view,bool add_bos) const override {
+  return add_bos?std::vector<std::uint32_t>{1}:std::vector<std::uint32_t>{0};
+ }
+ std::string decode(const std::vector<std::uint32_t>& ids,bool skip_special) const override {
+  std::string out;
+  for(auto id:ids) {
+   if(skip_special&&(id==static_cast<std::uint32_t>(metadata_.special.bos)||
+                     id==static_cast<std::uint32_t>(metadata_.special.eos))) continue;
+   out.push_back(static_cast<char>('a'+id));
+  }
+  return out;
+ }
+private:
+ TokenizerMetadata metadata_;
+};
 void check(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
 template<class F> void rejects(F f,const char* message) {
  bool rejected=false; try{f();}catch(const std::exception&){rejected=true;}
@@ -96,6 +123,29 @@ int main() {
   rejects([&]{(void)load_llama32_dcm1(fixture("untied"));},"tied output mismatch rejected");
   TransformerModel model(c,std::move(weights));
   (void)model;
+  auto runtime=AetherionRuntime::load_dcm1(bytes,std::make_unique<FixtureTokenizer>());
+  check(runtime->model_config().layers==5,"Aetherion exposes verified model configuration");
+  runtime->prefill("fixture prompt");
+  runtime->begin_generation(2);
+  std::uint32_t next=99;
+  check(runtime->generate_next(next)&&next==0,"Aetherion greedy token generation");
+  check(runtime->generated_token_count()==1,"Aetherion generation state");
+  check(runtime->generate_next(next)&&next==0,"Aetherion incremental token generation");
+  check(!runtime->generate_next(next),"Aetherion generation limit");
+  check(runtime->memory_usage().workspace_allocated_bytes>0,
+        "Aetherion reports actual workspace allocation");
+  check(runtime->memory_usage().model_weight_estimate_bytes>0,
+        "Aetherion labels model weights as an estimate");
+  check(runtime->decode_generated()=="aa","Aetherion tokenizer decode");
+  runtime->reset();
+  bool not_ready=false;
+  try { runtime->begin_generation(1); }
+  catch(const AetherionError& e) { not_ready=e.code()==AetherionErrorCode::SessionNotReady; }
+  check(not_ready,"Aetherion explicit session error code");
+  bool vocab_mismatch=false;
+  try { (void)AetherionRuntime::load_dcm1(bytes,std::make_unique<FixtureTokenizer>(5)); }
+  catch(const AetherionError& e) { vocab_mismatch=e.code()==AetherionErrorCode::TokenizerMismatch; }
+  check(vocab_mismatch,"Aetherion rejects tokenizer vocabulary mismatch");
   std::cout<<"DC-ML checkpoint adapter tests passed\n";
   return 0;
  } catch(const std::exception& e) {
