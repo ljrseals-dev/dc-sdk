@@ -22,4 +22,4 @@ test: all
 	./test_checkpoint
 	./test_inference
 clean:
-	rm -f test_reference test_model test_container test_checkpoint
+	rm -f test_reference test_model test_container test_checkpoint test_inference
