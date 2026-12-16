@@ -297,7 +297,7 @@ def verify_dcm1_round_trip(data: bytes, shapes: dict, metadata: tuple) -> None:
     got_eps, got_theta = struct.unpack_from("<ff", data, 120)
     if got != (layers, hidden, vocab, context, heads, kv_heads) or tail != (ff, 1, 1):
         fail("DCM1 round-trip verification: model metadata mismatch")
-    if got_eps != eps or got_theta != theta:
+    if struct.pack("<f", got_eps) != struct.pack("<f", eps) or struct.pack("<f", got_theta) != struct.pack("<f", theta):
         fail("DCM1 round-trip verification: numeric metadata mismatch")
     p = manifest_offset
     end = manifest_offset + manifest_length
