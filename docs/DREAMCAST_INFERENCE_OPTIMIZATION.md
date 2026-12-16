@@ -25,6 +25,10 @@ DC-ML does not copy that checkpoint format or claim compatibility.
   a short context. The existing five-layer synthetic test configuration is
   not a trained or proven Dreamcast-compatible checkpoint.
 
+## DC-ML-05 workspace and host benchmark status
+
+DC-ML-05 now uses one contiguous KV allocation per layer, with append-only token-major K and V regions, and preallocates transformer scratch during workspace initialization. The host benchmark is a synthetic zero-weight model only; its measurements do not predict SH-4 throughput. The host CI benchmark is not a Dreamcast hardware benchmark.
+
 ## Measurement gates before optimization
 
 1. Establish a KallistiOS/SH-4 toolchain build and record compiler version,

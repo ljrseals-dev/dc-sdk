@@ -34,12 +34,18 @@ pass. The caller must feed one token per call in sequence. Call `reset()`
 before starting a new sequence. Context overflow and vocabulary violations
 are rejected.
 
+## Workspace and memory API
+
+`InferenceWorkspace` reports allocated, active, peak and available bytes. `estimate_memory` separately reports model weights, KV cache, activation/scratch/logits, workspace, tokenizer bytes, caller-supplied runtime-overhead estimate and required/total bytes using checked arithmetic. These are capacity estimates and do not include KOS, executable/static data, stack, allocator metadata/fragmentation, video/audio or unrelated application allocations.
+
 ## Current limits
 
 - Decoder-only FP32 with RMSNorm, RoPE, SwiGLU and GQA.
-- Prompt prefill is implemented as ordered calls to the reference single-token forward path; its final logits are tested against sequential execution.
+- Prompt prefill uses ordered workspace-aware `forward_into` calls; its logits are tested against the independent allocating `forward` reference path.
 - Incremental generation uses greedy decoding by default, with an application-provided sampler callback, EOS termination and context-window limits.
-- The workspace owns reusable KV cache and reserved logits capacity. The current model forward path still allocates per-layer activation/attention/FFN temporaries per token; full scratch-buffer reuse remains incomplete.
+- `InferenceWorkspace` owns KV cache, hidden activations, normalization scratch, Q/K/V, attention scores/output, projections, SwiGLU buffers and logits. `forward_into` and `InferenceWorkspace::forward_token` reuse these buffers without heap allocations after initialization. The allocation-count test covers steady-state token execution; application sampler callbacks and pre-loop generation-result reservation are outside that guarantee.
+- The allocating `forward` reference path remains independent so workspace prefill can be compared numerically against the original allocation-based execution semantics.
+- Per-layer KV storage is one contiguous allocation split into token-major K and V regions; reset rewinds the logical length without reallocating or clearing unused cache contents.
 - No tokenizer implementation, quantized execution, SH-4 assembly backend, KallistiOS integration, or physical-console acceptance.
 - The portable implementation prioritizes clear reference semantics over
   Dreamcast performance. Large Llama 3.2 1B checkpoints are not expected to fit

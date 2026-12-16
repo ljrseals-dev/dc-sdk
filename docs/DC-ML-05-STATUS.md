@@ -10,7 +10,7 @@
 
 ## Workspace implementation
 
-The workspace now owns a per-session KV cache, hidden-state buffers, normalized activations, Q/K/V, attention scores/output, projection buffers, SwiGLU gate/up/hidden buffers, down-projection scratch and logits. KV cache storage is one contiguous allocation per layer, split into token-major K and V regions. These vectors are sized during workspace initialization. `TransformerModel::forward_into` writes into the provided scratch and logits buffers; `InferenceWorkspace::forward_token` exposes the reusable path. The old allocating `forward` API remains as a wrapper.
+The workspace now owns a per-session KV cache, hidden-state buffers, normalized activations, Q/K/V, attention scores/output, projection buffers, SwiGLU gate/up/hidden buffers, down-projection scratch and logits. KV cache storage is one contiguous allocation per layer, split into token-major K and V regions. These vectors are sized during workspace initialization. `TransformerModel::forward_into` writes into the provided scratch and logits buffers; `InferenceWorkspace::forward_token` exposes the reusable path. The original allocating `forward` reference implementation remains independent and is used for numerical parity tests.
 
 Generation reserves its returned token vector before entering the generation loop. Application sampling callbacks are outside the allocation guarantee. The allocation test instruments global C++ allocation operators and measures repeated steady-state `forward_token` calls after warmup. Per-layer KV data is now one contiguous allocation with token-major K and V regions, reducing initialization allocations while preserving the append-only cache layout. It does not claim that all setup, result reservation, callbacks, model loading, or application code is allocation-free.
 
@@ -34,7 +34,7 @@ No claim is made that an unmodified Llama 3.2 1B checkpoint fits or runs on Drea
 
 ## Benchmarks
 
-Run `make -C tests/ml benchmark` with the same compiler and flags to print model configuration, compiler, backend, model construction time, workspace initialization, sequential prompt prefill, repeated token forward timing, KV reset timing, generation timing and workspace memory. The benchmark uses a synthetic zero-weight model. Checkpoint loading is explicitly NOT RUN because no serialized trained checkpoint is included. Host numbers are not SH-4 measurements.
+Run `make -C tests/ml benchmark` with the same compiler and flags to print model configuration, compiler, backend, model setup time, workspace initialization, sequential prompt prefill, repeated token forward timing, KV reset timing, generation timing and workspace memory. Latest host run 49735804586 reported: synthetic setup 0.150543 ms; workspace init 0.137018 ms; 8-token prefill 0.264388 ms; 128 token forwards 6.49379 ms (0.0507327 ms/token, 19,711.1 tokens/s); 1,000 cache resets 0.011451 ms; 64-token generation 2.94039 ms; workspace allocated 331,648 bytes, active 49,408 bytes, peak 85,888 bytes. These are one-run GitHub-host measurements on a synthetic zero-weight 5-layer model, not model-quality results or Dreamcast performance. The benchmark uses a synthetic zero-weight model. Checkpoint loading is explicitly NOT RUN because no serialized trained checkpoint is included. Host numbers are not SH-4 measurements.
 
 ## SH-4 investigation
 
@@ -46,7 +46,7 @@ The SH-4 backend remains unoptimized. The next evidence gates are: identify the 
 
 - DC-ML-04 base host run: 49733124113 — SUCCESS.
 - DC-ML-04 base ASan/UBSan run: 49733124123 — SUCCESS.
-- DC-ML-05 host reference run 49735120519 — SUCCESS on commit `db7adb5083aaa43f66bccf755a236d12798118c9`. Subsequent benchmark/contiguous-cache changes require a fresh CI run.
-- DC-ML-05 ASan/UBSan run 49735120517 — SUCCESS on commit `db7adb5083aaa43f66bccf755a236d12798118c9`.
+- DC-ML-05 host reference run 49735804586 — SUCCESS on commit `1734c12adf1f4511bd569bbcb7ef15e56cbe5e22`; strict C++17 build, all five test binaries and benchmark target completed.
+- DC-ML-05 ASan/UBSan run 49735804564 — pending at documentation update.
 - Local build: NOT RUN.
 - KallistiOS/SH-4, emulator, physical hardware: NOT RUN.
