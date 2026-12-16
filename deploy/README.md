@@ -15,10 +15,10 @@ arguments take precedence over JSON, including `--port` and `--baud`.
 
 ```sh
 make deploy-ip DC_IP=192.168.1.42 ELF=path/to/program.elf
-make deploy-ser DC_PORT=/dev/ttyUSB0 DC_BAUD=1500000 ELF=path/to/program.elf
+make deploy-ser DC_PORT=/dev/ttyUSB0 ELF=path/to/program.elf
 ```
 
-The defaults are 120 seconds for IP and 300 seconds for serial. A timeout,
+Run `make dc-tools` to build both pinned upstream host clients locally; the deploy targets invoke that build automatically. Serial defaults to 57600 baud (the standard interoperable rate); increase it only after checking the adapter. The defaults are 120 seconds for IP and 300 seconds for serial. A timeout,
 missing tool, missing ELF, or nonzero dc-tool exit is a deployment failure.
 
 ## Test-result contract
@@ -38,9 +38,7 @@ TEST_FAIL: reason
 
 The runner accepts exactly one well-formed result line in captured dc-tool
 output. Missing, malformed, or duplicate result lines fail closed. A
-`TEST_FAIL` also returns nonzero. Confirm that the selected dcload tool/loader
-combination forwards the console's stdout to the host before relying on this
-runner on hardware.
+`TEST_FAIL` also returns nonzero. The KallistiOS clients attach their console by default; do not pass `-n`. The target must emit its result line and return control to dcload. Confirm that round-trip on the selected loader and hardware before relying on this runner.
 
 ## Evidence
 
