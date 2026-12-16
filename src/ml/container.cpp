@@ -6,14 +6,14 @@
 #include "dc/ml/container.hpp"
 #include <algorithm>
 #include <array>
-#include <cstring>
+#include <cstring>\n#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <utility>
 
 namespace dc::ml {
 namespace {
-constexpr std::size_t kHeaderSize = 80;
+constexpr std::size_t kHeaderSize = 136;
 constexpr std::uint64_t kAlignment = 16;
 std::uint16_t u16(const std::vector<std::uint8_t>& b, std::size_t p) {
     return static_cast<std::uint16_t>(b[p]) |
@@ -97,7 +97,7 @@ DCM1Container parse_dcm1(const std::vector<std::uint8_t>& b) {
     const auto count=u32(b,12);
     const auto mo=u64(b,16), ml=u64(b,24);
     out.payload_offset=u64(b,32); out.payload_length=u64(b,40);
-    if (!out.architecture || count>65535U) throw std::runtime_error("invalid DCM1 architecture or tensor count");
+    if (!out.architecture || count>65535U || !out.config.layers ||\n        !out.config.hidden_size || !out.config.vocab_size || !out.config.context_length ||\n        !out.config.attention_heads || !out.config.key_value_heads ||\n        !out.config.feed_forward_size || out.config.hidden_size%out.config.attention_heads ||\n        out.config.attention_heads%out.config.key_value_heads ||\n        !(out.config.norm_epsilon>0.0f) || !(out.config.rope_theta>0.0f) ||\n        !std::isfinite(out.config.norm_epsilon) || !std::isfinite(out.config.rope_theta))\n        throw std::runtime_error("invalid DCM1 architecture or model configuration");
     if (!range(mo,ml,b.size()) || !range(out.payload_offset,out.payload_length,b.size()) ||
         mo<kHeaderSize || out.payload_offset<kHeaderSize || mo+ml>out.payload_offset)
         throw std::runtime_error("DCM1 section bounds invalid");
