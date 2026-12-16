@@ -167,9 +167,78 @@ void TransformerModel::forward_into(std::uint32_t token,KVCache& cache,
  ++cache.length_;
 }
 std::vector<float> TransformerModel::forward(std::uint32_t token,KVCache& cache) const {
- TransformerScratch scratch; scratch.initialize(config_);
- std::vector<float> logits; logits.resize(config_.vocab_size);
- forward_into(token,cache,scratch,logits);
+ // Independent allocating reference path retained for numerical parity tests.
+ if(token>=config_.vocab_size) throw std::out_of_range("input token is outside model vocabulary");
+ const auto& cc=cache.config_;
+ if(cc.architecture!=config_.architecture||cc.layers!=config_.layers||cc.hidden_size!=config_.hidden_size||
+    cc.vocab_size!=config_.vocab_size||cc.context_length!=config_.context_length||
+    cc.attention_heads!=config_.attention_heads||cc.key_value_heads!=config_.key_value_heads||
+    cc.feed_forward_size!=config_.feed_forward_size||cc.norm_epsilon!=config_.norm_epsilon||
+    cc.rope_theta!=config_.rope_theta||cc.normalization!=config_.normalization||
+    cc.position_encoding!=config_.position_encoding||cc.activation!=config_.activation||
+    cc.weight_type!=config_.weight_type||cache.capacity_!=config_.context_length||
+    cache.kv_width_!=kv_width_||cache.layers_.size()!=config_.layers)
+  throw std::invalid_argument("KV cache does not match model configuration");
+ if(cache.length_>=cache.capacity_) throw std::length_error("KV cache context capacity exhausted");
+ const std::size_t h=config_.hidden_size,f=config_.feed_forward_size,pos=cache.length_;
+ std::vector<float> x(h);
+ std::copy_n(weights_.token_embedding.data()+static_cast<std::size_t>(token)*h,h,x.data());
+ const std::size_t group=config_.attention_heads/config_.key_value_heads;
+ for(std::size_t li=0;li<config_.layers;++li) {
+  const auto& w=weights_.layers[li]; auto& state=cache.layers_[li];
+  std::vector<float> normalized=x;
+  ops::rms_norm(normalized.data(),w.attention_norm.data(),h,config_.norm_epsilon);
+  std::vector<float> q(h),k(kv_width_),v(kv_width_);
+  linear_into(w.query,normalized.data(),h,q.data(),h);
+  linear_into(w.key,normalized.data(),h,k.data(),kv_width_);
+  linear_into(w.value,normalized.data(),h,v.data(),kv_width_);
+  ops::rope(q.data(),k.data(),config_.attention_heads,config_.key_value_heads,
+            head_dim_,pos,config_.rope_theta);
+  const std::size_t offset=pos*kv_width_;
+  float* const key_base=state.storage.data();
+  float* const value_base=key_base+cache.capacity_*kv_width_;
+  std::copy(k.begin(),k.end(),key_base+offset);
+  std::copy(v.begin(),v.end(),value_base+offset);
+  std::vector<float> attended(h,0.0f);
+  const std::size_t tokens=pos+1U;
+  std::vector<float> scores(tokens);
+  for(std::size_t head=0;head<config_.attention_heads;++head) {
+   const std::size_t kv_head=head/group;
+   for(std::size_t t=0;t<tokens;++t) {
+    const float* key=key_base+t*kv_width_+kv_head*head_dim_;
+    double dot=0.0;
+    for(std::size_t j=0;j<head_dim_;++j)
+     dot+=static_cast<double>(q[head*head_dim_+j])*key[j];
+    scores[t]=static_cast<float>(dot/std::sqrt(static_cast<float>(head_dim_)));
+   }
+   ops::softmax(scores.data(),scores.size());
+   for(std::size_t j=0;j<head_dim_;++j) {
+    double sum=0.0;
+    for(std::size_t t=0;t<tokens;++t) {
+     const float* value=value_base+t*kv_width_+kv_head*head_dim_;
+     sum+=static_cast<double>(scores[t])*value[j];
+    }
+    attended[head*head_dim_+j]=static_cast<float>(sum);
+   }
+  }
+  std::vector<float> projected(h);
+  linear_into(w.attention_output,attended.data(),h,projected.data(),h);
+  for(std::size_t i=0;i<h;++i) x[i]+=projected[i];
+  normalized=x;
+  ops::rms_norm(normalized.data(),w.feed_forward_norm.data(),h,config_.norm_epsilon);
+  std::vector<float> gate(f),up(f),hidden(f),down(h);
+  linear_into(w.gate,normalized.data(),h,gate.data(),f);
+  linear_into(w.up,normalized.data(),h,up.data(),f);
+  ops::swiglu(gate.data(),up.data(),hidden.data(),f);
+  linear_into(w.down,hidden.data(),f,down.data(),h);
+  for(std::size_t i=0;i<h;++i) x[i]+=down[i];
+ }
+ ops::rms_norm(x.data(),weights_.final_norm.data(),h,config_.norm_epsilon);
+ std::vector<float> logits(config_.vocab_size);
+ linear_into(weights_.vocabulary_projection,x.data(),h,logits.data(),config_.vocab_size);
+ for(float value:logits) if(!std::isfinite(value))
+  throw std::runtime_error("model produced non-finite logits");
+ ++cache.length_;
  return logits;
 }
 std::uint32_t TransformerModel::select_greedy(const std::vector<float>& logits) const {
