@@ -46,11 +46,7 @@ Dimensions must be nonzero and their product must not overflow. Tensor byte
 length must exactly match the dimension product and data type width. Tensor
 ranges may not overlap.
 
-The current implementation validates container structure and payload integrity;
-it does not yet map arbitrary manifest names to `ModelWeights`. Model-specific
-mapping must be an explicit adapter with an exact expected-name/shape set.
-Llama 3.2 1B mapping is not claimed until that adapter is implemented and
-validated against an actual serialized checkpoint.
+The generic parser validates container structure and payload integrity without interpreting model-specific names. The separate `load_llama32_dcm1` adapter maps the documented Llama state-dict names into `ModelWeights`, requires the exact tensor set and dimensions, accepts FP32 only, rejects unexpected or missing entries, and checks that `lm_head.weight` exactly equals `embed_tokens.weight` before materializing the output projection. This adapter has synthetic reduced-model tests only; no real Llama 3.2 checkpoint has been converted or validated, so real-checkpoint compatibility is not claimed.
 
 ## Integrity and trust boundary
 
