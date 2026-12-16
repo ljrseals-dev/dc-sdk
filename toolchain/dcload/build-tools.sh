@@ -75,4 +75,11 @@ build_client dcload-serial "$SERIAL_REPO" "$SERIAL_COMMIT" dc-tool-ser
 
 printf '\nBoth official host clients are available in: %s\n' "$BIN_DIR"
 printf 'Add this directory to PATH or use make deploy-ip / make deploy-ser.\n'
-printf 'Pinned commits: dcload-ip=%s dcload-serial=%s\n' "$IP_COMMIT" "$SERIAL_COMMIT"
+# Persist exact upstream source revisions for deployment manifests.
+metadata="$ROOT/build/dcload/tool-revisions.json"
+metadata_tmp="$metadata.tmp"
+printf '{\n  "dcload-ip": "%s",\n  "dcload-serial": "%s"\n}\n' "$IP_COMMIT" "$SERIAL_COMMIT" > "$metadata_tmp"
+mv "$metadata_tmp" "$metadata"
+
+printf 'Pinned commits: dcload-ip=%s dcload-serial=%s\\n' "$IP_COMMIT" "$SERIAL_COMMIT"
+printf 'Revision metadata: %s\\n' "$metadata"
