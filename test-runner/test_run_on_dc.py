@@ -31,6 +31,10 @@ class TransportCommandTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             make_transport("ftp")
 
+    def test_nonpositive_timeout_rejected(self):
+        with self.assertRaises(ValueError):
+            DcLoadIP("192.168.1.42", timeout_seconds=0)
+
 
 class ConsoleProtocolTests(unittest.TestCase):
     def test_pass_line(self):
