@@ -29,16 +29,20 @@ ELF_INCLUDEDIR="$("$PKG_CONFIG" --variable=includedir libelf)"
 
 checkout_pinned() {
     local name="$1" url="$2" commit="$3" destination="$SOURCE_ROOT/$name"
+    local fresh=0
     mkdir -p "$SOURCE_ROOT"
     if [[ ! -d "$destination/.git" ]]; then
         [[ ! -e "$destination" ]] || die "$destination exists but is not a Git checkout; move it aside"
         "$GIT" clone --no-checkout "$url" "$destination"
+        fresh=1
     fi
     local origin head dirty
     origin="$("$GIT" -C "$destination" remote get-url origin)"
     [[ "$origin" == "$url" ]] || die "$destination origin mismatch: $origin"
-    dirty="$("$GIT" -C "$destination" status --porcelain --untracked-files=no)"
-    [[ -z "$dirty" ]] || die "$destination has local modifications; refusing to overwrite them"
+    if [[ "$fresh" -eq 0 ]]; then
+        dirty="$("$GIT" -C "$destination" status --porcelain --untracked-files=no)"
+        [[ -z "$dirty" ]] || die "$destination has tracked local modifications; refusing to overwrite them"
+    fi
     head="$("$GIT" -C "$destination" rev-parse HEAD 2>/dev/null || true)"
     if [[ "$head" != "$commit" ]]; then
         "$GIT" -C "$destination" fetch --depth 1 origin "$commit"
