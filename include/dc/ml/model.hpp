@@ -44,6 +44,7 @@ private:
         std::vector<float> keys;
         std::vector<float> values;
     };
+    ModelConfig config_;
     std::size_t capacity_ = 0;
     std::size_t length_ = 0;
     std::size_t kv_width_ = 0;

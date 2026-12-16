@@ -6,6 +6,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <cmath>
 
 namespace dc::ml {
 enum class Architecture : std::uint32_t {
@@ -39,6 +40,7 @@ struct ModelConfig {
             hidden_size % attention_heads == 0 &&
             attention_heads % key_value_heads == 0 &&
             (hidden_size / attention_heads) % 2 == 0 &&
+            std::isfinite(norm_epsilon) && std::isfinite(rope_theta) &&
             norm_epsilon > 0.0f && rope_theta > 0.0f;
     }
 };
