@@ -23,7 +23,7 @@ checkout_pinned(){
  [[ "$("$GIT" -C "$dest" remote get-url origin)" == "$url" ]] || die "$dest origin mismatch"
  if [[ "$fresh" -eq 0 ]]; then dirty="$("$GIT" -C "$dest" status --porcelain --untracked-files=no)"; [[ -z "$dirty" ]] || die "$dest has tracked local modifications"; fi
  head="$("$GIT" -C "$dest" rev-parse HEAD 2>/dev/null || true)"
- if [[ "$fresh" -eq 1 || "$head" != "$commit" ]]; then "$GIT" -C "$dest" fetch --depth 1 origin "$commit"; "$GIT" -C "$dest" checkout --detach "$commit"; fi
+ if [[ "$fresh" -eq 1 || "$head" != "$commit" ]]; then "$GIT" -C "$dest" fetch --depth 1 origin "$commit"; "$GIT" -C "$dest" checkout --detach "$commit" >&2; fi
  [[ "$("$GIT" -C "$dest" rev-parse HEAD)" == "$commit" ]] || die "$name checkout mismatch"
  printf '%s\n' "$dest"
 }

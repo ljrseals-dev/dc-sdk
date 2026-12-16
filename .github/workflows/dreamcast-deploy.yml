@@ -31,6 +31,8 @@ jobs:
           build/dcload/bin/dc-tool-ser -h
       - name: Compile Python sources
         run: python -m compileall -q deploy test-runner
+      - name: Check shell script syntax
+        run: bash -n toolchain/dcload/build-tools.sh toolchain/dcload/build-loaders.sh
       - name: Run offline deployment and manifest tests
         run: make test-deploy
   kos-compile:
