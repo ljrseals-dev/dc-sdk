@@ -44,12 +44,13 @@ checkout_pinned() {
         [[ -z "$dirty" ]] || die "$destination has tracked local modifications; refusing to overwrite them"
     fi
     head="$("$GIT" -C "$destination" rev-parse HEAD 2>/dev/null || true)"
-    if [[ "$head" != "$commit" ]]; then
+    if [[ "$fresh" -eq 1 || "$head" != "$commit" ]]; then
         "$GIT" -C "$destination" fetch --depth 1 origin "$commit"
         "$GIT" -C "$destination" checkout --detach "$commit"
     fi
     head="$("$GIT" -C "$destination" rev-parse HEAD)"
     [[ "$head" == "$commit" ]] || die "$name checkout mismatch: expected $commit, got $head"
+    [[ -d "$destination/host-src/tool" ]] || die "$name checkout is missing host-src/tool; source tree was not populated"
 }
 
 build_client() {
