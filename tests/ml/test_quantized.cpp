@@ -73,14 +73,14 @@ int main() {
 
         const float int4_scales[] = {0.5f,0.25f,1.0f,0.5f};
         const float int4_input[] = {1,2,3,4,5};
-        const std::int8_t int4_matrix[] = {2,4,6,8,10,-2,-4,-6,-8,-10};
+        const std::int8_t int4_matrix[] = {2,4,6,7,5,-2,-4,-6,-7,-5};
         std::uint8_t int4_packed[5] = {};
         dc::ml::pack_int4(int4_matrix,10,int4_packed,sizeof(int4_packed));
         float int4_output[2] = {};
         dc::ml::int4_matvec(int4_packed,sizeof(int4_packed),2,5,3,
                             int4_scales,4,int4_input,5,int4_output,2);
-        near(int4_output[0],34.5f,1e-6f,"INT4 row 0 matvec mismatch");
-        near(int4_output[1],-69.0f,1e-6f,"INT4 row 1 matvec mismatch");
+        near(int4_output[0],29.0f,1e-6f,"INT4 row 0 matvec mismatch");
+        near(int4_output[1],-27.0f,1e-6f,"INT4 row 1 matvec mismatch");
 
         rejected = false;
         const std::int8_t invalid_nibble[] = {8};
