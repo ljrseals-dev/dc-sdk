@@ -1,7 +1,8 @@
 # dc-sdk top-level Makefile
 KOS_BASE ?= $(CURDIR)/kos
 
-.PHONY: all examples engine-compat verify-tools cdi clean help
+.PHONY: all examples engine-compat verify-tools cdi clean help \
+        zero-host-check zero-build zero-test zero-iso
 
 all: examples engine-compat
 
@@ -23,12 +24,32 @@ cdi: verify-tools engine-compat
 	@test -s examples/engine-compat/engine-compat.cdi || { echo "CDI was not produced"; exit 1; }
 	@echo "CDI artifact created (not emulator- or hardware-tested)."
 
+# Zero is an independent x86-64 host project. These targets are opt-in and
+# deliberately excluded from all, cdi, and the SH-4 toolchain.
+zero-host-check:
+	@bash toolchain/zero-host/check.sh
+
+zero-build: zero-host-check
+	$(MAKE) -C zero
+
+zero-test:
+	@bash toolchain/zero-host/check.sh --test
+	$(MAKE) -C zero test
+
+zero-iso:
+	@bash toolchain/zero-host/check.sh --iso
+	$(MAKE) -C zero iso
+
 clean:
 	$(MAKE) -C examples/engine-compat KOS_BASE="$(KOS_BASE)" clean
 	@if [ -d examples/hello ]; then $(MAKE) -C examples/hello clean; fi
 
 help:
-	@echo "make             Build available examples and the engine compatibility scaffold"
-	@echo "make verify-tools Check required compiler and CDI packager"
-	@echo "make cdi         Build the scaffold and package a CDI"
-	@echo "make clean       Remove generated example artifacts"
+	@echo "make               Build Dreamcast examples and engine compatibility scaffold"
+	@echo "make verify-tools  Check Dreamcast compiler and CDI packager"
+	@echo "make cdi           Build and package the Dreamcast compatibility scaffold"
+	@echo "make zero-host-check  Check Zero host prerequisites and submodule pin"
+	@echo "make zero-build    Build the independent x86-64 Zero host project"
+	@echo "make zero-test     Run Zero's QEMU/KVM verification suite"
+	@echo "make zero-iso      Build Zero's optional GRUB ISO (no model bundled)"
+	@echo "make clean         Remove Dreamcast example build artifacts"
