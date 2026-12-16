@@ -37,7 +37,7 @@ checkout_pinned() {
     local origin head dirty
     origin="$("$GIT" -C "$destination" remote get-url origin)"
     [[ "$origin" == "$url" ]] || die "$destination origin mismatch: $origin"
-    dirty="$("$GIT" -C "$destination" status --porcelain)"
+    dirty="$("$GIT" -C "$destination" status --porcelain --untracked-files=no)"
     [[ -z "$dirty" ]] || die "$destination has local modifications; refusing to overwrite them"
     "$GIT" -C "$destination" fetch --depth 1 origin "$commit"
     "$GIT" -C "$destination" checkout --detach "$commit"
