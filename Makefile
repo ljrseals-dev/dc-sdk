@@ -1,7 +1,8 @@
 # dc-sdk top-level Makefile
-KOS_BASE ?= $(CURDIR)/kos
+KOS_BASE ?= $(CURDIR)/kos\nELF ?= examples/engine-compat/engine-compat.elf\nDC_IP ?=\nDC_PORT ?= /dev/ttyUSB0\nDC_BAUD ?= 1500000
 
 .PHONY: all examples engine-compat verify-tools cdi clean help \
+        deploy-ip deploy-ser test-deploy \
         zero-host-check zero-build zero-test zero-iso
 
 all: examples engine-compat
@@ -52,4 +53,7 @@ help:
 	@echo "make zero-build    Build the independent x86-64 Zero host project"
 	@echo "make zero-test     Run Zero's QEMU/KVM verification suite"
 	@echo "make zero-iso      Build Zero's optional GRUB ISO (no model bundled)"
+	@echo "make deploy-ip DC_IP=<address>  Deploy and require console TEST_PASS"
+	@echo "make deploy-ser DC_PORT=<device> Deploy and require console TEST_PASS"
+	@echo "make test-deploy   Run offline deployment protocol tests"
 	@echo "make clean         Remove Dreamcast example build artifacts"
