@@ -3,64 +3,63 @@
 ## Repository and branch provenance
 
 - Repository: `ljrseals-dev/dc-sdk`.
-- Verified base branch: `main`.
-- Verified base SHA: `09a45e0ca404f0d4e7cef67156cebe924693f7d8`.
+- Base branch: `main`.
+- Base SHA: `09a45e0ca404f0d4e7cef67156cebe924693f7d8`.
 - Feature branch: `feat/dc-ml-09-quantized-dreamcast-runtime`.
-- Initial feature SHA: `09a45e0ca404f0d4e7cef67156cebe924693f7d8` (created directly from the verified base SHA).
-- Initial branch comparison against `main`: identical, 0 commits ahead / 0 behind.
-- No changes to `main`; no force-push, history rewrite, branch deletion, or merge.
+- Feature branch was created directly from the recorded base SHA.
+- Latest comparison: feature branch is 8 commits ahead and 0 behind main (see PR #18 for the current head SHA).
+- Pull request: #18, draft, target `main`, intentionally unmerged.
+- No changes to `main`, force-pushes, history rewrites, branch deletions, or merges.
 
-## Discovery findings
+## Repository discovery
 
-### Main branch
+- Main contains a portable FP32 transformer at `include/dc/ml/model.hpp` and `src/ml/model.cpp`.
+- Model weights and KV cache are FP32 vectors. `TransformerModel` currently rejects non-FP32 execution.
+- The ML test Makefile builds the existing reference/model tests; DC-ML-09 extends it with a separate quantized primitive test target.
+- The requested DC-ML-07 status document and DCM1 format document were not found at the inspected paths on main.
+- DC-ML-08 branch `feat/dc-ml-08-streaming-real-checkpoint` exists. Selected model sources still expose FP32 vectors and FP32 KV cache. The expected status and converter paths were not found at the paths queried. Full DC-ML-08 acceptance is therefore `NOT VERIFIED` on this main-based ancestry.
+- PR #17 metadata shows its base was `feat/dc-ml-05-zero-allocation-workspace`, not main. Its body records that real trained checkpoint conversion, concrete tokenizer integration, real logits parity, and Dreamcast deployment were not completed.
 
-- The repository default branch is `main`.
-- The main tree contains the portable FP32 transformer model API at `include/dc/ml/model.hpp`, FP32 layer/model weight vectors, and the existing `KVCache` interface.
-- `src/ml/model.cpp` is the portable FP32 transformer implementation. The model and cache use `std::vector<float>`; this is not a quantized runtime.
-- `tests/ml/Makefile` currently builds `test_reference` and `test_model` from `src/ml/operators.cpp` and `src/ml/model.cpp`.
-- The root Makefile has Dreamcast/KallistiOS and platform targets, but no DC-ML target in its default build.
-- The requested `docs/DC-ML-07-STATUS.md`, DC-ML-08 status document, and DCM1 format document were not found at the requested paths on `main`.
-- The main branch does not expose the DC-ML converter, DCM1 loader, tokenizer, or inference-workspace headers at the paths inspected during this audit. These are required integration points and must not be guessed or recreated under incompatible names.
+## Implemented in DC-ML-09
 
-### Prior milestone / branch state
+- Added `include/dc/ml/quantized.hpp`: portable C++17 `Int8MatrixView` and `int8_matvec` API.
+- Added `src/ml/quantized.cpp`: grouped signed-INT8 matrix-vector kernel with per-output-row/per-group scales, symmetric and asymmetric zero points, int64 accumulation, scale/shape/metadata checks, checked matrix-size multiplication, and no dynamic allocation.
+- Added `tests/ml/test_quantized.cpp`: synthetic tests for symmetric/asymmetric arithmetic, partial final groups, dimension mismatch, invalid scale, and missing zero points.
+- Updated `tests/ml/Makefile` to build and run `test_quantized`.
+- Added `docs/DC-ML-09-QUANTIZATION.md` describing the proposed versioned artifact metadata boundary and current operator semantics.
+- Opened draft PR #18 to obtain an integration checkpoint and CI visibility. The PR is not merged.
 
-- DC-ML-07 PR #17 is recorded as merged, but its PR metadata identifies `feat/dc-ml-05-zero-allocation-workspace` as its base, not `main`. The PR body and diff record DCM1 round-trip verification and provenance work on that stacked branch.
-- PR #17 explicitly records that no real trained checkpoint, concrete tokenizer, real logits parity, or Dreamcast deployment was completed.
-- The repository contains `feat/dc-ml-08-streaming-real-checkpoint`. Selected files on that branch expose an FP32 `ModelWeights`, FP32 transformer operators, and an FP32 KV cache. The selected files do not establish quantized execution.
-- The DC-ML-08 status document and the expected converter path were not found on the inspected branch. Therefore the full DC-ML-08 acceptance state is `NOT VERIFIED`.
-- A merged PR into a stacked feature branch is not evidence that the corresponding implementation is present on `main`. This milestone branch intentionally follows the requested main-based ancestry.
+## Not implemented / blocked
 
-## DC-ML-09 implementation state
+- Quantized DCM1 container parser/writer and backward-compatible version dispatch: `NOT IMPLEMENTED`.
+- Streaming safetensors/checkpoint quantizer: `NOT IMPLEMENTED`.
+- FP16 conversion/storage: `NOT IMPLEMENTED`.
+- INT4 packing/unpacking and execution: `NOT IMPLEMENTED`.
+- Quantized model weight storage/loading: `NOT IMPLEMENTED`.
+- Integration into embeddings, Q/K/V, attention output, SwiGLU, final norm, and vocabulary projection: `NOT IMPLEMENTED`.
+- Quantized KV cache and sliding-window semantics: `NOT IMPLEMENTED`.
+- Memory budget calculation/enforcement: `NOT IMPLEMENTED`.
+- SH-4-specific implementation and benchmarks: `NOT IMPLEMENTED`.
+- End-to-end quantized autoregressive inference: `NOT IMPLEMENTED`.
+- FP32 numerical parity and acceptance thresholds: `NOT RUN`.
 
-- Versioned quantized artifact format: `NOT IMPLEMENTED`.
-- DCM1 backward-compatible integration: `BLOCKED` pending authoritative DCM1 loader/format sources on the selected main-based ancestry.
-- Streaming quantizer: `NOT IMPLEMENTED`.
-- INT8 kernels and tensor loading: `NOT IMPLEMENTED`.
-- INT4 packing/runtime: `NOT IMPLEMENTED`.
-- Quantized KV cache: `NOT IMPLEMENTED`.
-- SH-4-specific kernels: `NOT IMPLEMENTED`.
-- Memory-budget enforcement: `NOT IMPLEMENTED`.
-- FP32-vs-quantized parity: `NOT RUN`.
-- End-to-end quantized autoregressive integration: `BLOCKED` pending the loader/tokenizer/workspace contracts.
-- Host tests, sanitizers, KallistiOS build, SH-4 ELF inspection, emulator, and physical hardware: `NOT RUN` for DC-ML-09.
+The standalone INT8 kernel is an implementation foundation only; it is not evidence that the transformer runtime loads or executes quantized models.
 
-## Blocking integration decision
+## Integration dependency
 
-Do not invent a replacement DCM1 specification, tokenizer contract, or loader API. The next implementation step requires the authoritative DC-ML-08 artifacts (especially the streaming converter, DCM1 format/parser, tokenizer implementation/interface, and inference workspace) to be integrated into `main` or explicitly supplied as reviewed source dependencies. Once those contracts are available on this branch, implement quantization as a versioned extension while preserving DCM1 v1 behavior.
+Do not invent a replacement DCM1 specification, tokenizer contract, or loader API. Reconcile the authoritative DC-ML-08 converter, DCM1 parser/format, tokenizer, and inference-workspace contracts before integrating quantized tensor loading and generation. The existing FP32 model and DCM1 behavior must remain unchanged.
 
-The branch has been created from the exact requested `main` SHA and this discovery report is the first audit commit. No runtime behavior is claimed to have changed.
+## Validation
 
-## Validation record
-
-- GitHub repository discovery: completed.
-- Base SHA and initial feature ancestry: verified by comparing `main` with the new feature branch (identical).
-- Main model API and ML test Makefile: inspected.
-- DC-ML-07 PR #17 metadata and diff: inspected.
-- Selected DC-ML-08 branch model API, operators, implementation, and tests: inspected.
-- Local commands: `NOT RUN` (repository was inspected through GitHub; no local checkout/build session was used).
-- CI run IDs: none for this audit commit.
-- KallistiOS/SH-4, emulator, and physical Dreamcast: `NOT RUN`.
+- GitHub source inspection and branch comparison: completed.
+- Exact host command `make -C tests/ml clean`: `NOT RUN`.
+- Exact host command `make -C tests/ml test`: `NOT RUN`.
+- ASan/UBSan command: `NOT RUN`.
+- CI workflow run IDs: none visible at the time of this update; PR #18 checks must be inspected again.
+- KallistiOS build, SH-4 ELF validation, emulator, and physical Dreamcast: `NOT RUN`.
+- Benchmarks: `NOT RUN`.
+- No numerical accuracy or performance claims are made.
 
 ## Current status
 
-`BLOCKED` — branch and discovery audit are established, but implementing a DCM1-compatible quantized runtime without the authoritative loader, tokenizer, converter, and workspace contracts would risk breaking compatibility and duplicating or misrepresenting prior work.
+`PARTIAL` — a portable grouped INT8 matrix-vector primitive and synthetic test target have been added on a protected feature branch. All artifact, converter, model integration, KV-cache, memory, target, and end-to-end acceptance gates remain open.
