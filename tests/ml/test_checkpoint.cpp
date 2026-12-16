@@ -87,7 +87,6 @@ int main() {
   check(c.layers==5&&c.hidden_size==8&&c.vocab_size==4,"loaded architecture config");
   check(weights.layers.size()==5&&weights.token_embedding.size()==32,
         "all synthetic model weight fields mapped");
-  ModelWeights invalid=weights;
   rejects([&]{(void)load_llama32_dcm1(fixture("missing"));},"missing tensor rejected");
   rejects([&]{(void)load_llama32_dcm1(fixture("extra"));},"unexpected tensor rejected");
   rejects([&]{(void)load_llama32_dcm1(fixture("shape"));},"shape mismatch rejected");
