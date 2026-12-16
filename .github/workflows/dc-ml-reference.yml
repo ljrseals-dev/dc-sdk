@@ -1,0 +1,32 @@
+name: DC-ML reference operators
+on:
+  push:
+    paths:
+      - ".github/workflows/dc-ml-reference.yml"
+      - "include/dc/ml/**"
+      - "src/ml/**"
+      - "tests/ml/**"
+  pull_request:
+    paths:
+      - ".github/workflows/dc-ml-reference.yml"
+      - "include/dc/ml/**"
+      - "src/ml/**"
+      - "tests/ml/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dc-ml-reference-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install host compiler
+        run: sudo apt-get update && sudo apt-get install --yes g++ make
+      - name: Build and run portable reference tests
+        run: make -C tests/ml test
