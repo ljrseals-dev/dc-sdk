@@ -1,5 +1,4 @@
 # dc-sdk top-level Makefile
-# dc-sdk top-level Makefile
 KOS_BASE ?= $(CURDIR)/kos
 ELF ?= examples/engine-compat/engine-compat.elf
 DC_IP ?=
@@ -7,7 +6,7 @@ DC_PORT ?= /dev/ttyUSB0
 DC_BAUD ?= 57600
 DC_TOOL_DIR ?= $(CURDIR)/build/dcload/bin
 
-.PHONY: all examples engine-compat hardware-smoke verify-tools cdi clean help dc-tools dc-loaders deploy-ip deploy-ser test-deploy zero-host-check zero-build zero-test zero-iso ml-test
+.PHONY: all examples engine-compat hardware-smoke verify-tools cdi clean help dc-tools dc-loaders deploy-ip deploy-ser test-deploy zero-host-check zero-build zero-test zero-iso
 all: examples engine-compat
 
 examples:
@@ -56,19 +55,14 @@ deploy-ser: dc-tools
 test-deploy:
 	python3 -m unittest discover -s test-runner -p 'test_*.py'
 
-ml-test:
-	$(MAKE) -C tests/ml test
-
 clean:
 	$(MAKE) -C examples/engine-compat KOS_BASE="$(KOS_BASE)" clean
 	$(MAKE) -C examples/hardware-smoke KOS_BASE="$(KOS_BASE)" clean
 	@if [ -d examples/hello ]; then $(MAKE) -C examples/hello clean; fi
-	$(MAKE) -C tests/ml clean
 
 help:
 	@echo "make                 Build SDK examples and engine compatibility scaffold"
 	@echo "make hardware-smoke  Build the KOS SH-4 hardware smoke-test ELF"
-	@echo "make ml-test         Build and run DC-ML host reference tests"
 	@echo "make verify-tools    Check Dreamcast compiler and CDI packager"
 	@echo "make cdi             Build and package the engine compatibility scaffold"
 	@echo "make dc-tools        Build pinned upstream PC-side dc-tool clients"
