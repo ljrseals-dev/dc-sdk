@@ -39,8 +39,11 @@ checkout_pinned() {
     [[ "$origin" == "$url" ]] || die "$destination origin mismatch: $origin"
     dirty="$("$GIT" -C "$destination" status --porcelain --untracked-files=no)"
     [[ -z "$dirty" ]] || die "$destination has local modifications; refusing to overwrite them"
-    "$GIT" -C "$destination" fetch --depth 1 origin "$commit"
-    "$GIT" -C "$destination" checkout --detach "$commit"
+    head="$("$GIT" -C "$destination" rev-parse HEAD 2>/dev/null || true)"
+    if [[ "$head" != "$commit" ]]; then
+        "$GIT" -C "$destination" fetch --depth 1 origin "$commit"
+        "$GIT" -C "$destination" checkout --detach "$commit"
+    fi
     head="$("$GIT" -C "$destination" rev-parse HEAD)"
     [[ "$head" == "$commit" ]] || die "$name checkout mismatch: expected $commit, got $head"
 }
