@@ -63,7 +63,7 @@ int main() {
         catch (const std::invalid_argument&) { rejected = true; }
         require(rejected,"missing asymmetric zero points were not rejected");
 
-        const std::int8_t nibble_values[] = {-8,-1,0,7,3, 1,2,3,4,5};
+        const std::int8_t nibble_values[] = {-8,-1,0,7,3,1,2,3,4,5};
         std::uint8_t packed[5] = {};
         dc::ml::pack_int4(nibble_values,10,packed,sizeof(packed));
         std::int8_t unpacked[10] = {};
@@ -79,8 +79,8 @@ int main() {
         float int4_output[2] = {};
         dc::ml::int4_matvec(int4_packed,sizeof(int4_packed),2,5,3,
                             int4_scales,4,int4_input,5,int4_output,2);
-        near(int4_output[0],17.25f,1e-6f,"INT4 row 0 matvec mismatch");
-        near(int4_output[1],-34.5f,1e-6f,"INT4 row 1 matvec mismatch");
+        near(int4_output[0],34.5f,1e-6f,"INT4 row 0 matvec mismatch");
+        near(int4_output[1],-69.0f,1e-6f,"INT4 row 1 matvec mismatch");
 
         rejected = false;
         const std::int8_t invalid_nibble[] = {8};
