@@ -9,8 +9,11 @@ test_reference: test_reference.cpp $(ML_SOURCES)
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include $^ -o $@
 test_model: test_model.cpp $(ML_SOURCES)
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include $^ -o $@
+test_container: test_container.cpp $(CONTAINER_SOURCE)
+	$(CXX) $(CXXFLAGS) -I$(ROOT)/include $^ -o $@
 test: all
 	./test_reference
 	./test_model
+	./test_container
 clean:
 	rm -f test_reference test_model test_container
