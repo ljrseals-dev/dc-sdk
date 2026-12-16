@@ -18,14 +18,24 @@ Unified Sega Dreamcast homebrew SDK that brings together the KallistiOS platform
 
 The Dreamcast build targets the Hitachi SH-4 CPU through KallistiOS. The platform layer keeps KOS headers behind the Dreamcast backend; shared engine-facing interfaces remain C++17-compatible.
 
-Initialize the repository dependencies and follow the KOS setup instructions:
+The KallistiOS submodule is pinned to an immutable upstream commit. Initialize only that dependency for Dreamcast work:
 
 ```bash
-git submodule update --init --recursive
-./setup.sh
-source kos/environ.sh
-make
+git submodule update --init --recursive -- kos
+git -C kos rev-parse HEAD
 ```
+
+Configure the KOS environment from its sample before building (the SH-4 toolchain must already be installed):
+
+```bash
+cp kos/doc/environ.sh.sample kos/environ.sh
+# Edit KOS_BASE, KOS_CC_BASE, and DC_ARM_BASE for the installed paths.
+source kos/environ.sh
+make -C kos
+make hardware-smoke KOS_BASE="$PWD/kos"
+```
+
+The current repository still has missing gitlinks for the separate engine and documentation submodules. The all-submodule `./setup.sh` workflow therefore remains blocked until those independent entries are repaired; this KOS-only path avoids changing them.
 
 Build the pinned KallistiOS PC-side deployment clients (Ethernet and serial) locally with `make dc-tools`. Deployment targets build these clients automatically. See [dc-tool build and loader requirements](toolchain/dcload/README.md).\n\nCDI packaging is a separate step and requires the configured disc tool:
 

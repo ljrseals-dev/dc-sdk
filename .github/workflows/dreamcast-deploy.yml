@@ -1,7 +1,7 @@
 name: Dreamcast deployment and smoke-test checks
 on:
   push:
-    paths: [".github/workflows/dreamcast-deploy.yml","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","docs/DREAMCAST-HARDWARE-TEST.md","Makefile"]
+    paths: [".github/workflows/dreamcast-deploy.yml",".gitmodules","SUBMODULES.lock","kos","setup.sh","scripts/**","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","docs/DREAMCAST-HARDWARE-TEST.md","Makefile","README.md"]
   pull_request:
     paths: [".github/workflows/dreamcast-deploy.yml","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","docs/DREAMCAST-HARDWARE-TEST.md","Makefile"]
   workflow_dispatch:
@@ -19,6 +19,10 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
+      - name: Verify pinned KallistiOS submodule
+        run: |
+          git submodule update --init --recursive -- kos
+          test "$(git -C kos rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
       - name: Install dc-tool host build dependencies
         run: |
           sudo apt-get update
