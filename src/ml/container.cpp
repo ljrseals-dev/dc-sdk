@@ -6,7 +6,8 @@
 #include "dc/ml/container.hpp"
 #include <algorithm>
 #include <array>
-#include <cstring>\n#include <cmath>
+#include <cstring>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -94,10 +95,37 @@ DCM1Container parse_dcm1(const std::vector<std::uint8_t>& b) {
     if (u16(b,6)!=kHeaderSize) throw std::runtime_error("invalid DCM1 header size");
     DCM1Container out;
     out.architecture=u32(b,8);
+    out.config.layers=u32(b,80);
+    out.config.hidden_size=u32(b,84);
+    out.config.vocab_size=u32(b,88);
+    out.config.context_length=u32(b,92);
+    out.config.attention_heads=u32(b,96);
+    out.config.key_value_heads=u32(b,100);
+    out.config.feed_forward_size=u32(b,104);
+    out.config.normalization=u32(b,108);
+    out.config.position_encoding=u32(b,112);
+    out.config.activation=u32(b,116);
+    const auto eps_bits=u32(b,120);
+    const auto theta_bits=u32(b,124);
+    std::memcpy(&out.config.norm_epsilon,&eps_bits,sizeof(float));
+    std::memcpy(&out.config.rope_theta,&theta_bits,sizeof(float));
     const auto count=u32(b,12);
     const auto mo=u64(b,16), ml=u64(b,24);
-    out.payload_offset=u64(b,32); out.payload_length=u64(b,40);
-    if (!out.architecture || count>65535U || !out.config.layers ||\n        !out.config.hidden_size || !out.config.vocab_size || !out.config.context_length ||\n        !out.config.attention_heads || !out.config.key_value_heads ||\n        !out.config.feed_forward_size || out.config.hidden_size%out.config.attention_heads ||\n        out.config.attention_heads%out.config.key_value_heads ||\n        (out.config.hidden_size/out.config.attention_heads)%2U ||\n        out.config.normalization!=1U || out.config.position_encoding!=1U ||\n        out.config.activation!=1U || b[128]!=0 || b[129]!=0 || b[130]!=0 ||\n        b[131]!=0 || b[132]!=0 || b[133]!=0 || b[134]!=0 || b[135]!=0 ||\n        !(out.config.norm_epsilon>0.0f) || !(out.config.rope_theta>0.0f) ||\n        !std::isfinite(out.config.norm_epsilon) || !std::isfinite(out.config.rope_theta))\n        throw std::runtime_error("invalid DCM1 architecture or model configuration");
+    out.payload_offset=u64(b,32);
+    out.payload_length=u64(b,40);
+    if (!out.architecture || count>65535U || !out.config.layers ||
+        !out.config.hidden_size || !out.config.vocab_size || !out.config.context_length ||
+        !out.config.attention_heads || !out.config.key_value_heads ||
+        !out.config.feed_forward_size || out.config.hidden_size%out.config.attention_heads ||
+        out.config.attention_heads%out.config.key_value_heads ||
+        (out.config.hidden_size/out.config.attention_heads)%2U ||
+        out.config.normalization!=1U || out.config.position_encoding!=1U ||
+        out.config.activation!=1U ||
+        b[128]!=0 || b[129]!=0 || b[130]!=0 || b[131]!=0 ||
+        b[132]!=0 || b[133]!=0 || b[134]!=0 || b[135]!=0 ||
+        !(out.config.norm_epsilon>0.0f) || !(out.config.rope_theta>0.0f) ||
+        !std::isfinite(out.config.norm_epsilon) || !std::isfinite(out.config.rope_theta))
+        throw std::runtime_error("invalid DCM1 architecture or model configuration");
     if (!range(mo,ml,b.size()) || !range(out.payload_offset,out.payload_length,b.size()) ||
         mo<kHeaderSize || out.payload_offset<kHeaderSize || mo+ml>out.payload_offset)
         throw std::runtime_error("DCM1 section bounds invalid");
