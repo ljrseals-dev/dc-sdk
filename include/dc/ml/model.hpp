@@ -33,20 +33,25 @@ struct ModelWeights {
 
 class KVCache {
 public:
-    explicit KVCache(const ModelConfig& config);
+    explicit KVCache(const ModelConfig& config,
+                     DataType storage_type = DataType::FP32);
     void reset() noexcept;
     std::size_t length() const noexcept { return length_; }
     std::size_t capacity() const noexcept { return capacity_; }
+    DataType storage_type() const noexcept { return storage_type_; }
 
 private:
     friend class TransformerModel;
     struct LayerCache {
         std::vector<float> keys;
         std::vector<float> values;
+        std::vector<std::uint16_t> keys_fp16;
+        std::vector<std::uint16_t> values_fp16;
     };
     std::size_t capacity_ = 0;
     std::size_t length_ = 0;
     std::size_t kv_width_ = 0;
+    DataType storage_type_ = DataType::FP32;
     std::vector<LayerCache> layers_;
 };
 
@@ -54,7 +59,7 @@ class TransformerModel {
 public:
     TransformerModel(ModelConfig config, ModelWeights weights);
     const ModelConfig& config() const noexcept { return config_; }
-    KVCache make_cache() const;
+    KVCache make_cache(DataType storage_type = DataType::FP32) const;
     std::vector<float> forward(std::uint32_t token, KVCache& cache) const;
     std::uint32_t select_greedy(const std::vector<float>& logits) const;
 
