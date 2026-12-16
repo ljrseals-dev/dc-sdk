@@ -125,8 +125,6 @@ int main() {
   ModelConfig mha=c;mha.key_value_heads=2;mha.context_length=6;
   TransformerModel mha_model(mha,weights(mha));
   InferenceWorkspace mha_workspace(mha);
-  const auto mha_logits=session.prefill(prompt,workspace);
-  (void)mha_logits;
   GenerationSession mha_session(mha_model);
   const auto mha_prefill=mha_session.prefill(prompt,mha_workspace);
   KVCache mha_reference=mha_model.make_cache();
