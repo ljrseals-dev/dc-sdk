@@ -17,7 +17,7 @@ A mock, unit test, successful file transfer, CDI creation, or emulator run is ne
 - For Ethernet: a compatible Dreamcast Broadband Adapter (HIT-0400) or LAN Adapter (HIT-0300), Ethernet cabling, and a host interface on the same LAN.
 - For serial: a Dreamcast Coders Cable designed for the console and a compatible host serial/USB adapter. Use the correct electrical interface; do not connect an arbitrary RS-232 lead directly to console logic.
 
-## Build the host clients and console loaders
+Repository state note: the existing `SUBMODULES.lock` currently records the `kos` entry as `MISSING_GITLINK`. This milestone deliberately preserves the existing submodule declarations and pins; do not assume `git submodule update` will populate `./kos`. Provide a separately configured KallistiOS checkout through `KOS_BASE`. The repository setup script remains blocked until the missing KOS gitlink is repaired in its own reviewed change.\n\n## Build the host clients and console loaders
 
 The repository pins the official upstream sources:
 
