@@ -137,14 +137,16 @@ def discover_tensors(source: Path) -> Tuple[dict, dict, list]:
 
 
 def source_name(name: str) -> str:
+    if name.startswith("model."):
+        name = name[len("model."):]
     fixed = {
-        "model.embed_tokens.weight": "embed_tokens.weight",
-        "model.norm.weight": "norm.weight",
+        "embed_tokens.weight": "embed_tokens.weight",
+        "norm.weight": "norm.weight",
         "lm_head.weight": "lm_head.weight",
     }
     if name in fixed:
         return fixed[name]
-    prefix = "model.layers."
+    prefix = "layers."
     if not name.startswith(prefix):
         fail(f"unexpected checkpoint tensor: {name}")
     tail = name[len(prefix):]
@@ -301,7 +303,7 @@ def convert(source: Path, output: Path, source_id: str, max_bytes: int) -> dict:
     payload_offset = align16(HEADER_SIZE + len(manifest))
     file_bytes = bytearray(payload_offset + len(payload))
     file_bytes[:4] = b"DCM1"
-    struct.pack_into("<HHIIII", file_bytes, 4, 1, HEADER_SIZE, ARCH_DECODER_ONLY,
+    struct.pack_into("<HHIIQQ", file_bytes, 4, 1, HEADER_SIZE, ARCH_DECODER_ONLY,
                      len(names), HEADER_SIZE, len(manifest))
     struct.pack_into("<QQ", file_bytes, 32, payload_offset, len(payload))
     file_bytes[80:88] = struct.pack("<II", meta[0], meta[1])
