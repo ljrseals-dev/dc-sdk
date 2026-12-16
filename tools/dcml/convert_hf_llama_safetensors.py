@@ -12,11 +12,10 @@ import argparse
 import hashlib
 import json
 import math
-import os
 import struct
 import sys
 from pathlib import Path
-from typing import Dict, Iterable, Tuple
+from typing import Dict, Tuple
 
 HEADER_SIZE = 136
 MAX_HEADER = 64 * 1024 * 1024
@@ -237,8 +236,8 @@ def expected_shapes(config: dict) -> Tuple[dict, dict]:
     if any(not isinstance(x, int) or isinstance(x, bool) or x <= 0
            for x in (layers, hidden, vocab, context, heads, kv_heads, ff)):
         fail("missing or invalid Llama architecture dimensions")
-    if layers < 5 or hidden % heads or heads % kv_heads:
-        fail("unsupported layer/head dimensions")
+    if layers < 5 or layers > (65535 - 3) // 9 or hidden % heads or heads % kv_heads:
+        fail("unsupported layer count or head dimensions")
     head_dim = hidden // heads
     if config.get("head_dim", head_dim) != head_dim:
         fail("explicit head_dim conflicts with hidden_size / num_attention_heads")
@@ -405,8 +404,8 @@ def main() -> int:
                         help="exact upstream model ID/revision or local provenance label")
     parser.add_argument("--max-output-bytes", type=int, default=512 * 1024 * 1024)
     args = parser.parse_args()
-    if args.max_output_bytes <= 0:
-        parser.error("--max-output-bytes must be positive")
+    if args.max_output_bytes <= 0 or args.max_output_bytes > MAX_SOURCE_FILE:
+        parser.error("--max-output-bytes must be between 1 and 2 GiB")
     try:
         report = convert(args.source, args.output, args.source_id, args.max_output_bytes)
     except (OSError, ValueError, KeyError, struct.error, json.JSONDecodeError) as exc:
