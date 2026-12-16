@@ -87,9 +87,25 @@ class ConverterTests(unittest.TestCase):
         payload = data[payload_offset:payload_offset + payload_length]
         self.assertEqual(hashlib.sha256(payload).digest(), data[48:80])
         self.assertEqual(report["source_id"], "unit-test/fixture@abc123")
+        self.assertEqual(report["converter_version"], CONVERTER.CONVERTER_VERSION)
+        self.assertEqual(report["config_sha256"], hashlib.sha256((self.root / "config.json").read_bytes()).hexdigest())
+        self.assertEqual(len(report["converter_sha256"]), 64)
+        self.assertEqual(report["round_trip_verification"], "PASS")
+        self.assertTrue(report["conversion_parameters"]["verify_dcm1_round_trip"])
         self.assertTrue(report["tied_output_materialized_from_embedding"] is False)
         self.assertTrue(output.with_suffix(".dcm1.report.json").is_file())
         self.assertLessEqual(manifest_offset + manifest_length, payload_offset)
+
+    def test_round_trip_verifier_rejects_corrupt_payload(self):
+        output = self.root / "roundtrip.dcm1"
+        CONVERTER.convert(self.root, output, "unit-test/fixture@abc123", 1024 * 1024)
+        data = bytearray(output.read_bytes())
+        shapes, metadata = CONVERTER.expected_shapes(json.loads((self.root / "config.json").read_text(encoding="utf-8")))
+        CONVERTER.verify_dcm1_round_trip(bytes(data), shapes, metadata)
+        payload_offset = struct.unpack_from("<Q", data, 32)[0]
+        data[payload_offset] ^= 0x01
+        with self.assertRaises(ValueError):
+            CONVERTER.verify_dcm1_round_trip(bytes(data), shapes, metadata)
 
     def test_materializes_omitted_tied_output(self):
         tensors = fixture_tensors()

@@ -22,6 +22,7 @@ MAX_HEADER = 64 * 1024 * 1024
 MAX_SOURCE_FILE = 2 * 1024 * 1024 * 1024
 ARCH_DECODER_ONLY = 1
 DTYPE_FP32 = 1
+CONVERTER_VERSION = "0.2.0"
 
 
 def fail(message: str) -> None:
@@ -272,6 +273,67 @@ def expected_shapes(config: dict) -> Tuple[dict, dict]:
     return shapes, metadata
 
 
+def verify_dcm1_round_trip(data: bytes, shapes: dict, metadata: tuple) -> None:
+    """Re-parse the emitted DCM1 header/manifest and verify all ranges and hashes."""
+    if len(data) < HEADER_SIZE or data[:4] != b"DCM1":
+        fail("DCM1 round-trip verification: invalid or truncated header")
+    version, header_size = struct.unpack_from("<HH", data, 4)
+    if version != 1 or header_size != HEADER_SIZE:
+        fail("DCM1 round-trip verification: unsupported header")
+    architecture, count = struct.unpack_from("<II", data, 8)
+    manifest_offset, manifest_length = struct.unpack_from("<QQ", data, 16)
+    payload_offset, payload_length = struct.unpack_from("<QQ", data, 32)
+    if architecture != ARCH_DECODER_ONLY or count != len(shapes):
+        fail("DCM1 round-trip verification: architecture/tensor count mismatch")
+    if (manifest_offset != HEADER_SIZE or manifest_offset + manifest_length > payload_offset or
+            payload_offset % 16 or payload_offset + payload_length != len(data)):
+        fail("DCM1 round-trip verification: invalid section bounds")
+    digest = hashlib.sha256(data[payload_offset:]).digest()
+    if digest != data[48:80]:
+        fail("DCM1 round-trip verification: payload SHA-256 mismatch")
+    layers, hidden, vocab, context, heads, kv_heads, ff, eps, theta = metadata
+    got = struct.unpack_from("<II", data, 80) + struct.unpack_from("<IIII", data, 88)
+    tail = struct.unpack_from("<III", data, 104)
+    got_eps, got_theta = struct.unpack_from("<ff", data, 120)
+    if got != (layers, hidden, vocab, context, heads, kv_heads) or tail != (ff, 1, 1):
+        fail("DCM1 round-trip verification: model metadata mismatch")
+    if struct.pack("<f", got_eps) != struct.pack("<f", eps) or struct.pack("<f", got_theta) != struct.pack("<f", theta):
+        fail("DCM1 round-trip verification: numeric metadata mismatch")
+    p = manifest_offset
+    end = manifest_offset + manifest_length
+    seen = set()
+    ranges = []
+    for _ in range(count):
+        if p > end or end - p < 4:
+            fail("DCM1 round-trip verification: truncated tensor record")
+        name_len, dtype, rank = struct.unpack_from("<HBB", data, p)
+        p += 4
+        if not name_len or not rank or rank > 8 or end - p < rank * 4 + 16 + name_len:
+            fail("DCM1 round-trip verification: invalid tensor record")
+        dims = struct.unpack_from("<" + "I" * rank, data, p)
+        p += rank * 4
+        offset, length = struct.unpack_from("<QQ", data, p)
+        p += 16
+        try:
+            name = data[p:p + name_len].decode("utf-8")
+        except UnicodeDecodeError:
+            fail("DCM1 round-trip verification: invalid tensor name encoding")
+        p += name_len
+        if name in seen or name not in shapes or tuple(dims) != tuple(shapes[name]):
+            fail("DCM1 round-trip verification: duplicate, unexpected, or mismatched tensor")
+        expected_length = math.prod(dims) * 4
+        if dtype != DTYPE_FP32 or length != expected_length or offset % 16 or offset > payload_length or length > payload_length - offset:
+            fail("DCM1 round-trip verification: tensor dtype, length, or range mismatch")
+        seen.add(name)
+        ranges.append((offset, offset + length))
+    if p != end or seen != set(shapes):
+        fail("DCM1 round-trip verification: incomplete tensor manifest")
+    ranges.sort()
+    for previous, current in zip(ranges, ranges[1:]):
+        if current[0] < previous[1]:
+            fail("DCM1 round-trip verification: overlapping tensor payloads")
+
+
 def convert(source: Path, output: Path, source_id: str, max_bytes: int) -> dict:
     if not source_id or not source_id.strip():
         fail("source_id must identify the exact source model and revision")
@@ -358,6 +420,7 @@ def convert(source: Path, output: Path, source_id: str, max_bytes: int) -> dict:
     file_bytes[48:80] = hashlib.sha256(payload).digest()
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(file_bytes)
+    verify_dcm1_round_trip(output.read_bytes(), shapes, meta)
     source_hashes = {}
     for path in source_files:
         digest = hashlib.sha256()
@@ -371,6 +434,17 @@ def convert(source: Path, output: Path, source_id: str, max_bytes: int) -> dict:
         "source_id": source_id,
         "source_model_type": config["model_type"],
         "source_files_sha256": source_hashes,
+        "config_sha256": next(hashlib.sha256(path.read_bytes()).hexdigest() for path in source_files if path.name == "config.json"),
+        "converter_version": CONVERTER_VERSION,
+        "converter_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "conversion_parameters": {
+            "max_output_bytes": max_bytes,
+            "output_dtype": "FP32",
+            "source_dtype_policy": ["F32", "F16", "BF16"],
+            "quantization": "none",
+            "verify_dcm1_round_trip": True,
+        },
+        "round_trip_verification": "PASS",
         "artifact": str(output),
         "artifact_size_bytes": len(file_bytes),
         "artifact_sha256": hashlib.sha256(file_bytes).hexdigest(),
