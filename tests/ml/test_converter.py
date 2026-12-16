@@ -89,8 +89,7 @@ class ConverterTests(unittest.TestCase):
         self.assertEqual(report["source_id"], "unit-test/fixture@abc123")
         self.assertTrue(report["tied_output_materialized_from_embedding"] is False)
         self.assertTrue(output.with_suffix(".dcm1.report.json").is_file())
-        self.assertEqual(manifest_offset + manifest_length, payload_offset -
-                         ((payload_offset - (manifest_offset + manifest_length))))
+        self.assertLessEqual(manifest_offset + manifest_length, payload_offset)
 
     def test_rejects_unsupported_activation(self):
         path = self.root / "config.json"
