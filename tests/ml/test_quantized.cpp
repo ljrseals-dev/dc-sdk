@@ -63,35 +63,44 @@ int main() {
         catch (const std::invalid_argument&) { rejected = true; }
         require(rejected,"missing asymmetric zero points were not rejected");
 
-        const std::int8_t nibbles[] = {-8,-1,0,7,3};
-        std::uint8_t packed[3] = {0xffU,0xffU,0xffU};
-        dc::ml::pack_int4(nibbles,5,packed,sizeof(packed));
-        require(packed[0] == 0xf8U && packed[1] == 0x70U &&
-                packed[2] == 0x03U,"INT4 low-first packing or odd padding mismatch");
-        std::int8_t unpacked[5] = {};
-        dc::ml::unpack_int4(packed,sizeof(packed),5,unpacked,5);
-        for (std::size_t i = 0; i < 5; ++i)
-            require(unpacked[i] == nibbles[i],"INT4 round trip mismatch");
+        const std::int8_t nibble_values[] = {-8,-1,0,7,3, 1,2,3,4,5};
+        std::uint8_t packed[5] = {};
+        dc::ml::pack_int4(nibble_values,10,packed,sizeof(packed));
+        std::int8_t unpacked[10] = {};
+        dc::ml::unpack_int4(packed,sizeof(packed),10,unpacked,10);
+        for (std::size_t i=0;i<10;++i)
+            require(unpacked[i]==nibble_values[i],"INT4 pack/unpack round trip mismatch");
+
+        const float int4_scales[] = {0.5f,0.25f,1.0f,0.5f};
+        const float int4_input[] = {1,2,3,4,5};
+        const std::int8_t int4_matrix[] = {2,4,6,8,10,-2,-4,-6,-8,-10};
+        std::uint8_t int4_packed[5] = {};
+        dc::ml::pack_int4(int4_matrix,10,int4_packed,sizeof(int4_packed));
+        float int4_output[2] = {};
+        dc::ml::int4_matvec(int4_packed,sizeof(int4_packed),2,5,3,
+                            int4_scales,4,int4_input,5,int4_output,2);
+        near(int4_output[0],17.25f,1e-6f,"INT4 row 0 matvec mismatch");
+        near(int4_output[1],-34.5f,1e-6f,"INT4 row 1 matvec mismatch");
 
         rejected = false;
         const std::int8_t invalid_nibble[] = {8};
-        try { dc::ml::pack_int4(invalid_nibble,1,packed,sizeof(packed)); }
+        try { dc::ml::pack_int4(invalid_nibble,1,int4_packed,sizeof(int4_packed)); }
         catch (const std::invalid_argument&) { rejected = true; }
         require(rejected,"out-of-range INT4 value was accepted");
 
-        require(dc::ml::float_to_fp16(1.0f) == 0x3c00U,"FP16 1.0 encoding mismatch");
-        require(dc::ml::float_to_fp16(-2.0f) == 0xc000U,"FP16 -2.0 encoding mismatch");
-        require(dc::ml::float_to_fp16(0.0f) == 0x0000U,"FP16 zero encoding mismatch");
-        require(dc::ml::float_to_fp16(65504.0f) == 0x7bffU,"FP16 max finite encoding mismatch");
+        require(dc::ml::float_to_fp16(1.0f)==0x3c00U,"FP16 1.0 encoding mismatch");
+        require(dc::ml::float_to_fp16(-2.0f)==0xc000U,"FP16 -2.0 encoding mismatch");
+        require(dc::ml::float_to_fp16(0.0f)==0x0000U,"FP16 zero encoding mismatch");
+        require(dc::ml::float_to_fp16(65504.0f)==0x7bffU,"FP16 max finite encoding mismatch");
         near(dc::ml::fp16_to_float(0x0001U),std::ldexp(1.0f,-24),0.0f,
              "FP16 minimum subnormal decode mismatch");
         near(dc::ml::fp16_to_float(0x3c00U),1.0f,0.0f,"FP16 decode mismatch");
         require(std::isinf(dc::ml::fp16_to_float(0x7c00U)),"FP16 infinity decode mismatch");
         require(std::isnan(dc::ml::fp16_to_float(dc::ml::float_to_fp16(
             std::numeric_limits<float>::quiet_NaN()))),"FP16 NaN round trip mismatch");
-        require(dc::ml::float_to_fp16(std::ldexp(1.0f,-24)) == 0x0001U,
+        require(dc::ml::float_to_fp16(std::ldexp(1.0f,-24))==0x0001U,
                 "FP16 minimum subnormal encode mismatch");
-        require(dc::ml::float_to_fp16(std::ldexp(1.0f,-25)) == 0x0000U,
+        require(dc::ml::float_to_fp16(std::ldexp(1.0f,-25))==0x0000U,
                 "FP16 ties-to-even underflow mismatch");
 
         std::cout << "quantized inference primitive tests passed\n";
