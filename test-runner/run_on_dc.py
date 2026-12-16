@@ -32,7 +32,7 @@ def load_config(path: Path) -> dict:
     for key in ("console_ip", "serial_port", "console_revision", "adapter", "host_interface"):
         if key in value and not isinstance(value[key], str):
             raise ValueError(f"config {key} must be a string")
-    baud = value.get("serial_baud", 1500000)
+    baud = value.get("serial_baud", 57600)
     if isinstance(baud, bool) or not isinstance(baud, int) or baud <= 0:
         raise ValueError("config serial_baud must be a positive integer")
     timeout = value.get("timeout_seconds")
