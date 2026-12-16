@@ -35,13 +35,29 @@ struct ModelConfig {
     DataType weight_type = DataType::FP32;
 
     bool valid() const noexcept {
-        return layers >= 5 && hidden_size && vocab_size && context_length &&
-            attention_heads && key_value_heads && feed_forward_size &&
-            hidden_size % attention_heads == 0 &&
-            attention_heads % key_value_heads == 0 &&
-            (hidden_size / attention_heads) % 2 == 0 &&
-            std::isfinite(norm_epsilon) && std::isfinite(rope_theta) &&
-            norm_epsilon > 0.0f && rope_theta > 0.0f;
+        const bool known_architecture =
+            architecture >= static_cast<std::uint32_t>(Architecture::DecoderOnly) &&
+            architecture <= static_cast<std::uint32_t>(Architecture::HybridStateSpace);
+        const bool known_normalization =
+            normalization == Normalization::RMSNorm || normalization == Normalization::LayerNorm;
+        const bool known_position =
+            position_encoding == PositionEncoding::RoPE || position_encoding == PositionEncoding::None;
+        const bool known_activation =
+            activation == Activation::SwiGLU || activation == Activation::GELU ||
+            activation == Activation::ReLU;
+        const bool known_weight_type =
+            weight_type == DataType::FP32 || weight_type == DataType::FP16 ||
+            weight_type == DataType::INT8 || weight_type == DataType::INT4;
+        if (!known_architecture || !known_normalization || !known_position ||
+            !known_activation || !known_weight_type || layers < 5 || !hidden_size ||
+            !vocab_size || !context_length || !attention_heads || !key_value_heads ||
+            !feed_forward_size || hidden_size % attention_heads != 0 ||
+            attention_heads % key_value_heads != 0 ||
+            !std::isfinite(norm_epsilon) || !std::isfinite(rope_theta) ||
+            norm_epsilon <= 0.0f || rope_theta <= 0.0f)
+            return false;
+        return position_encoding != PositionEncoding::RoPE ||
+               (hidden_size / attention_heads) % 2 == 0;
     }
 };
 } // namespace dc::ml

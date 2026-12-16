@@ -6,6 +6,7 @@ on:
       - "include/dc/ml/**"
       - "src/ml/**"
       - "tests/ml/**"
+      - "tools/dcml/**"
   pull_request:
     paths:
       - ".github/workflows/dc-ml-reference.yml"
@@ -32,3 +33,6 @@ jobs:
         run: make -C tests/ml test
       - name: Build and run reproducible synthetic host benchmark
         run: make -C tests/ml benchmark
+
+      - name: Test safe safetensors conversion
+        run: python3 tests/ml/test_converter.py
