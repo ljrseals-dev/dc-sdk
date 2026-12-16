@@ -98,12 +98,12 @@ int main() {
 
   // Warm up all code paths before enabling the global allocation counter.
   workspace.reset();
-  model.forward_into(0,workspace.cache_,workspace.scratch_,workspace.logits_);
+  workspace.forward_token(model,0);
   workspace.reset();
   allocation_count.store(0,std::memory_order_relaxed);
   track_allocations.store(true,std::memory_order_relaxed);
   for(std::uint32_t token=0;token<6;++token)
-   model.forward_into(token%c.vocab_size,workspace.cache_,workspace.scratch_,workspace.logits_);
+   workspace.forward_token(model,token%c.vocab_size);
   track_allocations.store(false,std::memory_order_relaxed);
   check(allocation_count.load(std::memory_order_relaxed)==0,
         "steady-state forward_into performs zero heap allocations");
