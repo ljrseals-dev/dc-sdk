@@ -1,0 +1,79 @@
+/*
+ * Prompt prefill, generation session, workspace and memory accounting.
+ * Copyright (c) Lewis James Seals Jr.
+ * SPDX-License-Identifier: MIT
+ */
+#pragma once
+#include "dc/ml/model.hpp"
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace dc::ml {
+class InferenceWorkspace {
+public:
+    explicit InferenceWorkspace(const ModelConfig& config);
+    void reset() noexcept;
+    std::size_t cache_length() const noexcept { return cache_.length(); }
+    std::size_t cache_capacity() const noexcept { return cache_.capacity(); }
+    std::size_t capacity_bytes() const noexcept { return capacity_bytes_; }
+    std::size_t used_bytes() const noexcept;
+private:
+    friend class GenerationSession;
+    KVCache cache_;
+    std::vector<float> logits_;
+    std::size_t capacity_bytes_=0;
+};
+
+struct GenerationOptions {
+    std::size_t max_new_tokens=32;
+    std::uint32_t eos_token_id=0;
+    std::function<std::uint32_t(const std::vector<float>&)> sampler;
+};
+struct GenerationResult {
+    std::vector<std::uint32_t> tokens;
+    bool eos_reached=false;
+    bool context_limited=false;
+    std::size_t prompt_tokens=0;
+    std::size_t cache_tokens=0;
+};
+class GenerationSession {
+public:
+    explicit GenerationSession(const TransformerModel& model);
+    const std::vector<float>& prefill(const std::vector<std::uint32_t>& prompt,
+                                      InferenceWorkspace& workspace) const;
+    GenerationResult generate(const std::vector<std::uint32_t>& prompt,
+                              const GenerationOptions& options,
+                              InferenceWorkspace& workspace) const;
+private:
+    const TransformerModel& model_;
+};
+
+struct MemoryEstimate {
+    std::size_t model_weight_bytes=0;
+    std::size_t kv_cache_bytes=0;
+    std::size_t activation_bytes=0;
+    std::size_t workspace_bytes=0;
+    std::size_t tokenizer_bytes=0;
+    std::size_t total_runtime_bytes=0;
+    std::size_t context_tokens=0;
+};
+MemoryEstimate estimate_memory(const ModelConfig& config,
+                               std::size_t tokenizer_bytes=0);
+
+class InferenceBackend {
+public:
+    virtual ~InferenceBackend()=default;
+    virtual const char* name() const noexcept=0;
+    virtual bool supports(const ModelConfig& config) const noexcept=0;
+};
+class PortableCpp17Backend final : public InferenceBackend {
+public:
+    const char* name() const noexcept override { return "portable-cpp17"; }
+    bool supports(const ModelConfig& config) const noexcept override {
+        return config.valid() && config.weight_type==DataType::FP32;
+    }
+};
+} // namespace dc::ml
