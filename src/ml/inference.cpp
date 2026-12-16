@@ -28,7 +28,8 @@ InferenceWorkspace::InferenceWorkspace(const ModelConfig& c) : config_(c), cache
  const auto cache_bytes=mul(mul(kv,2U),sizeof(float));
  const auto logits_bytes=mul(static_cast<std::size_t>(c.vocab_size),sizeof(float));
  cache_bytes_per_token_=mul(mul(static_cast<std::size_t>(c.layers),
-     static_cast<std::size_t>(c.key_value_heads)*(c.hidden_size/c.attention_heads)),
+     mul(static_cast<std::size_t>(c.key_value_heads),
+         static_cast<std::size_t>(c.hidden_size/c.attention_heads))),
      2U*sizeof(float));
  capacity_bytes_=add(cache_bytes,logits_bytes);
  logits_.reserve(c.vocab_size);
@@ -53,6 +54,8 @@ const std::vector<float>& GenerationSession::prefill(
 GenerationResult GenerationSession::generate(
  const std::vector<std::uint32_t>& prompt,const GenerationOptions& options,
  InferenceWorkspace& workspace) const {
+ if(options.eos_token_id>=model_.config().vocab_size)
+  throw std::out_of_range("EOS token is outside model vocabulary");
  GenerationResult result;
  const auto& logits=prefill(prompt,workspace);
  result.prompt_tokens=prompt.size();
@@ -67,7 +70,8 @@ GenerationResult GenerationSession::generate(
   if(token==options.eos_token_id) { result.eos_reached=true; break; }
   if(i+1U<limit) workspace.logits_=model_.forward(token,workspace.cache_);
  }
- result.context_limited=options.max_new_tokens>limit;
+ result.context_limited=!result.eos_reached && result.tokens.size()==limit &&
+                        options.max_new_tokens>limit;
  result.cache_tokens=workspace.cache_.length();
  (void)logits;
  return result;
