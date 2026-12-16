@@ -1,5 +1,9 @@
 # dc-sdk top-level Makefile
-KOS_BASE ?= $(CURDIR)/kos\nELF ?= examples/engine-compat/engine-compat.elf\nDC_IP ?=\nDC_PORT ?= /dev/ttyUSB0\nDC_BAUD ?= 1500000
+KOS_BASE ?= $(CURDIR)/kos
+ELF ?= examples/engine-compat/engine-compat.elf
+DC_IP ?=
+DC_PORT ?= /dev/ttyUSB0
+DC_BAUD ?= 1500000
 
 .PHONY: all examples engine-compat verify-tools cdi clean help \
         deploy-ip deploy-ser test-deploy \
@@ -41,19 +45,33 @@ zero-iso:
 	@bash toolchain/zero-host/check.sh --iso
 	$(MAKE) -C zero iso
 
+# A completed dc-tool command is not a test pass: the console must emit
+# exactly one TEST_PASS or TEST_FAIL result line.
+deploy-ip:
+	@test -n "$(DC_IP)" || { echo "set DC_IP=<Dreamcast IP>"; exit 2; }
+	python3 test-runner/run_on_dc.py --transport ip --ip "$(DC_IP)" --elf "$(ELF)" \
+		--manifest build/artifacts/deployment-ip.json --log build/artifacts/deploy-ip.log
+
+deploy-ser:
+	python3 test-runner/run_on_dc.py --transport serial --port "$(DC_PORT)" --baud "$(DC_BAUD)" --elf "$(ELF)" \
+		--manifest build/artifacts/deployment-serial.json --log build/artifacts/deploy-serial.log
+
+test-deploy:
+	python3 -m unittest discover -s test-runner -p 'test_*.py'
+
 clean:
 	$(MAKE) -C examples/engine-compat KOS_BASE="$(KOS_BASE)" clean
 	@if [ -d examples/hello ]; then $(MAKE) -C examples/hello clean; fi
 
 help:
-	@echo "make               Build Dreamcast examples and engine compatibility scaffold"
+	@echo "make               Build SDK examples and engine compatibility scaffold"
 	@echo "make verify-tools  Check Dreamcast compiler and CDI packager"
 	@echo "make cdi           Build and package the Dreamcast compatibility scaffold"
+	@echo "make deploy-ip DC_IP=<address>  Deploy and require console TEST_PASS"
+	@echo "make deploy-ser DC_PORT=<device> Deploy and require console TEST_PASS"
+	@echo "make test-deploy   Run offline deployment protocol tests"
 	@echo "make zero-host-check  Check Zero host prerequisites and submodule pin"
 	@echo "make zero-build    Build the independent x86-64 Zero host project"
 	@echo "make zero-test     Run Zero's QEMU/KVM verification suite"
 	@echo "make zero-iso      Build Zero's optional GRUB ISO (no model bundled)"
-	@echo "make deploy-ip DC_IP=<address>  Deploy and require console TEST_PASS"
-	@echo "make deploy-ser DC_PORT=<device> Deploy and require console TEST_PASS"
-	@echo "make test-deploy   Run offline deployment protocol tests"
 	@echo "make clean         Remove Dreamcast example build artifacts"
