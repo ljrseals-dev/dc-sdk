@@ -1,28 +1,27 @@
-# zero/ – ljrseals-dev/Zero (real submodule)
+# Zero host integration
 
-This directory is intended to hold:
+`zero/` is the separately pinned `ljrseals-dev/Zero` repository. It is an x86-64 NASM operating-system/runtime project with its own build system and QEMU workflow.
 
-https://github.com/ljrseals-dev/Zero
+It is **not** a Dreamcast application, SH-4 backend, KallistiOS component, or replacement kernel for this SDK. Its compiler/runtime experiments may be useful as independent host-side research, but no x86-64 binary is linked into a Dreamcast ELF.
 
-## What Zero actually is (verified)
+## Pin and provenance
 
-- 115 160 bytes of pure handwritten **x86-64 NASM**
-- Boots a 2.5 B parameter LLM on bare-metal CPU (NVDIMM weight mapping)
-- Generates and runs playable x86-64 assembly games at runtime
-- Self-heals Ring-0 #PF / #UD faults in ~0.3 s
-- **0 lines of C, 0 gcc calls, 0 GB disk**
+The `zero` submodule is pinned to:
 
-It has **no** SH-4, Dreamcast, PowerVR, Maple, or KallistiOS code.
+`a7d18fef23e3c8e4db5b352ccb2bdfcaa6c291a3`
 
-## Role inside dc-sdk
+This is the Zero `main` revision selected for the SDK integration. Update the pin only as an intentional dependency change. After changing it, regenerate `SUBMODULES.lock` and review the exact diff.
 
-Zero is included so the full set of the author’s public repositories is present and the skeleton is complete.  
-It does **not** currently replace or sit under KallistiOS.
+## ZCC compiler status
 
-### Possible future directions (your choice)
+The Zero Compiler (ZCC) frontend is being developed separately in [Zero PR #1](https://github.com/ljrseals-dev/Zero/pull/1). That pull request is currently Draft and has not been merged into Zero `main`. Therefore, the SDK's pinned Zero submodule does **not** yet promise that ZCC is present. Do not point the SDK submodule at an unmerged feature branch to make the onboarding instructions appear complete.
 
-1. **Reference only** – leave it as a submodule for the offline LLM / code-generation ideas.
-2. **Port / rewrite** – turn the micro-assembler + sandbox concepts into an SH-4 / KOS-friendly runtime (this would be a new project).
-3. **Replace KOS** – only if you explicitly decide Zero becomes a Dreamcast kernel. That decision changes the entire top-level Makefile and toolchain.
+ZCC is described in its PR as a host-side `.zero` to UASM compiler frontend. Its unit/smoke checks are separate from proving that emitted UASM runs through Zero's in-kernel `src/uasm.asm` runtime.
 
-Until you choose one of the above, the rest of the SDK (KOS + Unrealistic Engine → Realistic Engine path) builds independently.
+## Host onboarding
+
+See [toolchain/zero-host/README.md](toolchain/zero-host/README.md) for dependencies, build commands, optional ISO creation, QEMU requirements, and test-artifact guidance.
+
+## Safety boundary
+
+Build and test Zero as an ordinary unprivileged user inside a disposable host or VM. Do not grant it host devices, privileged mounts, or access to sensitive host directories. QEMU/KVM execution is separate from the Dreamcast build and must be explicitly requested.

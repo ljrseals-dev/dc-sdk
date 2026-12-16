@@ -1,59 +1,69 @@
 # dc-sdk
 
-Unified Sega Dreamcast homebrew SDK that brings together:
+Unified Sega Dreamcast homebrew SDK that brings together the KallistiOS platform, shared engine interfaces, examples, technical documentation, and reproducible development workflows.
 
-| Directory   | Source                                      | Role |
-|-------------|---------------------------------------------|------|
-| `kos/`      | KallistiOS/KallistiOS                       | Dreamcast OS / HAL / toolchain integration |
-| `engine/`   | ljrseals-dev/game-engine-files              | **Unrealistic Engine** (header-only C++17) – the starting point for **Realistic Engine** on Dreamcast |
-| `docs/`     | game-engine-docs + Kochise/dreamcast-docs   | Engine architecture docs + bare-metal Dreamcast hardware docs |
-| `zero/`     | ljrseals-dev/Zero                           | Real submodule (x86-64 NASM + LLM). See `ZERO.md` – **not** Dreamcast code |
-| `toolchain/`| notes                                       | DreamSDK R4 (Windows) or dc-chain (Linux/macOS) |
-| `examples/` | local                                       | Dreamcast samples built with `kos-cc` |
+## Repository map
 
-## Goals
+| Path | Role |
+|---|---|
+| `kos/` | KallistiOS Dreamcast OS, HAL, and SH-4 toolchain submodule |
+| `engine/` | Unrealistic Engine / C++17 engine foundation |
+| `docs/` | Engine architecture and Dreamcast hardware documentation |
+| `platform/` | Shared platform contract and platform-specific backend scaffolds |
+| `examples/` | Dreamcast examples and engine compatibility target |
+| `toolchain/` | Host setup and toolchain onboarding |
+| `zero/` | Independent x86-64 NASM operating-system/runtime project; not Dreamcast code |
 
-Supports **both**:
-- (a) Bootable CDI of examples / SDK demos
-- (b) Full development environment for Dreamcast games
+## Dreamcast development
 
-The intended evolution path is:
+The Dreamcast build targets the Hitachi SH-4 CPU through KallistiOS. The platform layer keeps KOS headers behind the Dreamcast backend; shared engine-facing interfaces remain C++17-compatible.
 
-```
-Unrealistic Engine (CPU software renderer)
-        ↓
-   Realistic Engine
-        ↓
-  KallistiOS + PowerVR / Maple / AICA
-```
-
-## One-command setup
+Initialize the repository dependencies and follow the KOS setup instructions:
 
 ```bash
+git submodule update --init --recursive
 ./setup.sh
+source kos/environ.sh
+make
 ```
 
-## Building
+CDI packaging is a separate step and requires the configured disc tool:
 
 ```bash
-# After DreamSDK Shell or `source kos/environ.sh`
-make
-make cdi          # if mkdcdisc / DreamSDK tools present
+make verify-tools
+make cdi
 ```
 
-## Realistic Engine work
+A generated CDI is a packaging artifact, not proof of emulator or physical-console execution. Record those results separately.
 
-The `engine/` submodule is Unrealistic Engine.  
-All future Dreamcast-specific ports, PowerVR backends, Maple input, AICA audio, and CDI packaging belong in:
+## Zero host development (separate x86-64 environment)
 
-- `engine/` (or a future `realistic/` overlay)
-- `examples/`
-- patches against KOS
+Zero is included as a separately pinned submodule for native x86-64 host development, assembly, and QEMU-based experimentation. It does **not** compile for the Dreamcast SH-4 target and is not a KOS replacement.
 
-Zero remains a separate, fully functional x86 reference that can inspire runtime / code-generation ideas but does not currently participate in the SH-4 build.
+Start here: [Zero host onboarding](toolchain/zero-host/README.md).
+
+Quick path on a supported Linux x86-64 host:
+
+```bash
+git submodule update --init --recursive
+toolchain/zero-host/check.sh
+make zero-build
+```
+
+The Zero build and test targets are opt-in. They are not prerequisites for `make` or `make cdi`.
+
+## Platform separation
+
+- Dreamcast: SH-4 + KallistiOS + PowerVR / Maple / AICA integration.
+- PC: host-side development and reference tooling.
+- Zero: independent x86-64 NASM kernel/runtime and its own QEMU test workflow.
+
+Do not mix x86-64 objects, NASM output, or QEMU runtime artifacts into the SH-4 build.
+
+## Verification policy
+
+Builds, emulator runs, and hardware tests are distinct gates. A command that has not been run must be reported as **NOT RUN**. No successful host build implies a successful Dreamcast deployment.
 
 ## License
 
-- KallistiOS: its own MIT-style licence
-- engine/ & zero/: MIT (see their LICENSE files)
-- This wrapper: MIT
+This wrapper is MIT licensed. Each submodule retains its own license and notices. See the relevant repository and `LICENSE` files.
