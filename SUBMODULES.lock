@@ -1,7 +1,0 @@
-# dc-sdk SUBMODULES.lock
-# path	url	gitlink_sha	status
-kos	https://github.com/KallistiOS/KallistiOS.git	-	MISSING_GITLINK
-engine	https://github.com/ljrseals-dev/game-engine-files.git	ac55f38968dab15c69739ca20b80d96ad306c390	PINNED
-docs/game-engine-docs	https://github.com/ljrseals-dev/game-engine-docs.git	-	MISSING_GITLINK
-docs/dreamcast-docs	https://github.com/Kochise/dreamcast-docs.git	-	MISSING_GITLINK
-zero	https://github.com/ljrseals-dev/Zero.git	6d91e754fe2cfeb07d90b4b0957332de92521dfd	PINNED
