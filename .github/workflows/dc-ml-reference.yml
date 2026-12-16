@@ -30,3 +30,5 @@ jobs:
         run: sudo apt-get update && sudo apt-get install --yes g++ make
       - name: Build and run portable reference and model tests
         run: make -C tests/ml test
+      - name: Build and run reproducible synthetic host benchmark
+        run: make -C tests/ml benchmark
