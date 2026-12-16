@@ -31,7 +31,7 @@
 - GitHub Actions run `49758811725` compiled the initial test binaries and passed reference/model tests, then failed in the INT4 test because its fixture contained values outside [-8, 7]. The fixture was corrected.
 - Run `49759394067` failed at compilation because the FP16 cache accessor declaration contained a literal escaped newline. Corrected in commit `2930cb18aedc2b25e3f414c3f470f4a9873fa20e`.
 - Run `49759511811` compiled all four ML test binaries; reference and transformer model tests passed, including FP16-vs-FP32 KV cache execution. INT4 test expected values were corrected once for the first row and then corrected again after accounting for the second row's distinct scale values. The current second-row expected value is -54.5; see commit `cab7ab570ce396ddff60bba3881008a63a073cde`.
-- A fresh workflow run for the current INT4 reference values is pending; no full passing result is claimed yet.
+- GitHub Actions push run `49759706948` completed successfully at code commit `cab7ab570ce396ddff60bba3881008a63a073cde`. It built all four host test binaries and passed `test_reference`, `test_model` (including FP16-vs-FP32 KV cache path), `test_quantized`, and `test_memory`. Exact command: `make -C tests/ml test`.
 - `make -C tests/ml test` was not run locally.
 - ASan/UBSan, KallistiOS/SH-4 build, ELF validation, emulator, physical Dreamcast, benchmarks, and numerical parity measurements: `NOT RUN`.
 
