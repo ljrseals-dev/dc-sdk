@@ -6,6 +6,7 @@ on:
       - "include/dc/ml/**"
       - "src/ml/**"
       - "tests/ml/**"
+      - "tools/dcml/**"
   pull_request:
     paths:
       - ".github/workflows/dc-ml-reference.yml"
