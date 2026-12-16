@@ -87,6 +87,9 @@ class SmokeSourceTests(unittest.TestCase):
         mk=(ROOT/"examples/hardware-smoke/Makefile").read_text()
         self.assertIn("#include <kos.h>",src); self.assertIn("dbgio_dev_select(\"fs_dcload\")",src); self.assertIn("dbgio_flush()",src); self.assertIn("thd_sleep(1)",src)
         self.assertIn("TEST_PASS: ",src); self.assertIn("TEST_FAIL: ",src)
+        docs=(ROOT/"docs/DREAMCAST-HARDWARE-TEST.md").read_text()
+        self.assertIn("TEST_PASS: KOS startup, dcload debug I/O, scheduler sleep, and memory probe",src)
+        self.assertIn("TEST_PASS: KOS startup, dcload debug I/O, scheduler sleep, and memory probe",docs)
         self.assertIn("include $(KOS_BASE)/Makefile.rules",mk); self.assertIn("hardware-smoke.elf",mk)
 
 
