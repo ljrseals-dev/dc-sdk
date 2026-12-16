@@ -1,0 +1,34 @@
+name: DC-ML address and undefined behavior sanitizers
+on:
+  push:
+    paths:
+      - ".github/workflows/dc-ml-sanitizers.yml"
+      - "include/dc/ml/**"
+      - "src/ml/**"
+      - "tests/ml/**"
+  pull_request:
+    paths:
+      - ".github/workflows/dc-ml-sanitizers.yml"
+      - "include/dc/ml/**"
+      - "src/ml/**"
+      - "tests/ml/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dc-ml-sanitizers-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  host-sanitizers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install host compiler
+        run: sudo apt-get update && sudo apt-get install --yes g++ make
+      - name: Build and run with AddressSanitizer and UndefinedBehaviorSanitizer
+        run: |
+          make -C tests/ml clean
+          make -C tests/ml test CXXFLAGS="-std=c++17 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer"
