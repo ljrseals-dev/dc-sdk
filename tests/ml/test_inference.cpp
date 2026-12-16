@@ -51,6 +51,8 @@ int main() {
   eos.sampler=[](const std::vector<float>&){return 3U;};
   const auto ended=session.generate(prompt,eos,workspace);
   check(ended.eos_reached&&ended.tokens.size()==1,"EOS terminates generation");
+  GenerationOptions bad_eos=eos;bad_eos.eos_token_id=4;
+  rejects([&]{(void)session.generate(prompt,bad_eos,workspace);},"invalid EOS token rejected");
   GenerationOptions limited;limited.max_new_tokens=10;limited.eos_token_id=3;
   limited.sampler=[](const std::vector<float>&){return 1U;};
   const auto overflow=session.generate({0,1,2,3},limited,workspace);
