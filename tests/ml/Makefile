@@ -3,7 +3,7 @@ CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -Werror -pedantic
 ROOT := ../..
 ML_SOURCES := $(ROOT)/src/ml/operators.cpp $(ROOT)/src/ml/model.cpp $(ROOT)/src/ml/checkpoint.cpp $(ROOT)/src/ml/inference.cpp
 CONTAINER_SOURCE := $(ROOT)/src/ml/container.cpp
-.PHONY: all test clean
+.PHONY: all test benchmark clean
 all: test_reference test_model test_container test_checkpoint test_inference
 test_reference: test_reference.cpp $(ML_SOURCES) $(CONTAINER_SOURCE)
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include $^ -o $@
@@ -15,6 +15,10 @@ test_checkpoint: test_checkpoint.cpp $(ML_SOURCES) $(CONTAINER_SOURCE)
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include $^ -o $@
 test_inference: test_inference.cpp $(ML_SOURCES) $(CONTAINER_SOURCE)
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include $^ -o $@
+benchmark_inference: benchmark_inference.cpp $(ML_SOURCES) $(CONTAINER_SOURCE)
+	$(CXX) $(CXXFLAGS) -I$(ROOT)/include $^ -o $@
+benchmark: benchmark_inference
+	./benchmark_inference
 test: all
 	./test_reference
 	./test_model
