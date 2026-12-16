@@ -17,7 +17,20 @@ bounded and rejects unknown versions. The runtime does not perform network I/O.
 | 24 | 8 | manifest length |
 | 32 | 8 | payload offset |
 | 40 | 8 | payload length |
-| 48 | 32 | SHA-256 of the complete payload region |\n| 80 | 4 | decoder layer count |\n| 84 | 4 | hidden size |\n| 88 | 4 | vocabulary size |\n| 92 | 4 | context length |\n| 96 | 4 | query-head count |\n| 100 | 4 | key/value-head count |\n| 104 | 4 | feed-forward size |\n| 108 | 4 | normalization identifier (1=RMSNorm) |\n| 112 | 4 | position encoding identifier (1=RoPE) |\n| 116 | 4 | activation identifier (1=SwiGLU) |\n| 120 | 4 | IEEE-754 FP32 RMSNorm epsilon bits |\n| 124 | 4 | IEEE-754 FP32 RoPE theta bits |\n| 128 | 8 | reserved, must be zero |
+| 48 | 32 | SHA-256 of the complete payload region |
+| 80 | 4 | decoder layer count |
+| 84 | 4 | hidden size |
+| 88 | 4 | vocabulary size |
+| 92 | 4 | context length |
+| 96 | 4 | query-head count |
+| 100 | 4 | key/value-head count |
+| 104 | 4 | feed-forward size |
+| 108 | 4 | normalization identifier (1=RMSNorm) |
+| 112 | 4 | position encoding identifier (1=RoPE) |
+| 116 | 4 | activation identifier (1=SwiGLU) |
+| 120 | 4 | IEEE-754 FP32 RMSNorm epsilon bits |
+| 124 | 4 | IEEE-754 FP32 RoPE theta bits |
+| 128 | 8 | reserved, must be zero |
 
 All integers are unsigned little-endian. The payload offset and every tensor
 relative offset are 16-byte aligned. The model configuration is mandatory and must contain nonzero dimensions, divisible query/KV head counts, a valid positive epsilon/theta, and supported normalization/position/activation identifiers. Reserved bytes must be zero. Manifest and payload ranges must lie
