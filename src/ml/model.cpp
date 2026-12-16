@@ -66,12 +66,18 @@ KVCache::KVCache(const ModelConfig& config) : config_(config) {
     if (!config.valid())
         throw std::invalid_argument("cannot allocate KV cache for invalid config");
     capacity_ = config.context_length;
-    kv_width_ = static_cast<std::size_t>(config.key_value_heads) *
-                (config.hidden_size / config.attention_heads);
+    const std::size_t head_dim=config.hidden_size/config.attention_heads;
+    if (config.key_value_heads &&
+        head_dim>std::numeric_limits<std::size_t>::max()/config.key_value_heads)
+        throw std::length_error("KV cache width overflow");
+    kv_width_=static_cast<std::size_t>(config.key_value_heads)*head_dim;
+    if (kv_width_ && capacity_>std::numeric_limits<std::size_t>::max()/kv_width_)
+        throw std::length_error("KV cache capacity overflow");
+    const std::size_t elements=capacity_*kv_width_;
     layers_.resize(config.layers);
     for (auto& layer : layers_) {
-        layer.keys.resize(capacity_ * kv_width_);
-        layer.values.resize(capacity_ * kv_width_);
+        layer.keys.resize(elements);
+        layer.values.resize(elements);
     }
 }
 
