@@ -84,7 +84,7 @@ class DcLoadIP(DcLoadTransport):
 class DcLoadSerial(DcLoadTransport):
     timeout_seconds = 300
 
-    def __init__(self, port: str, baud: int = 1500000,
+    def __init__(self, port: str, baud: int = 57600,
                  timeout_seconds: int | None = None) -> None:
         if not port.strip():
             raise ValueError("serial device must not be empty")
@@ -98,7 +98,7 @@ class DcLoadSerial(DcLoadTransport):
 
 
 def make_transport(kind: str, *, console_ip: str = "", port: str = "",
-                   baud: int = 1500000, timeout_seconds: int | None = None) -> DcLoadTransport:
+                   baud: int = 57600, timeout_seconds: int | None = None) -> DcLoadTransport:
     if kind == "ip":
         return DcLoadIP(console_ip, timeout_seconds)
     if kind == "serial":
