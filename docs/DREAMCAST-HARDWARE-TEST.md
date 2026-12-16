@@ -17,7 +17,16 @@ A mock, unit test, successful file transfer, CDI creation, or emulator run is ne
 - For Ethernet: a compatible Dreamcast Broadband Adapter (HIT-0400) or LAN Adapter (HIT-0300), Ethernet cabling, and a host interface on the same LAN.
 - For serial: a Dreamcast Coders Cable designed for the console and a compatible host serial/USB adapter. Use the correct electrical interface; do not connect an arbitrary RS-232 lead directly to console logic.
 
-Repository state note: the existing `SUBMODULES.lock` currently records the `kos` entry as `MISSING_GITLINK`. This milestone deliberately preserves the existing submodule declarations and pins; do not assume `git submodule update` will populate `./kos`. Provide a separately configured KallistiOS checkout through `KOS_BASE`. The repository setup script remains blocked until the missing KOS gitlink is repaired in its own reviewed change.
+KOS is now pinned as a real gitlink at upstream `KallistiOS/KallistiOS` commit `b98aac9e9c4feccf896642d0986ff2d0e9e3d13a` on the declared `v2.2.x` line. Initialize this dependency without touching unrelated submodules:
+
+```sh
+git submodule update --init --recursive -- kos
+test "$(git -C kos rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
+```
+
+The root repository still has missing gitlinks for `engine`, `docs/game-engine-docs`, and `docs/dreamcast-docs`. Those unrelated entries are intentionally unchanged. Consequently the all-submodule `./setup.sh` workflow and full `SUBMODULES.lock` validation remain blocked until those separate gitlinks are repaired. For this milestone, use the KOS-only initialization above or provide a separately configured KOS checkout through `KOS_BASE`.
+
+To configure a local KOS checkout when no `environ.sh` exists, copy `kos/doc/environ.sh.sample` to `kos/environ.sh` and edit at least `KOS_BASE`, `KOS_CC_BASE`, and `DC_ARM_BASE` to match the installed KOS tree and toolchains. The SH-4 toolchain must be installed separately; see the [official KallistiOS toolchain builder instructions](https://github.com/KallistiOS/KallistiOS/blob/master/utils/kos-chain/README.md).
 
 ## Build the host clients and console loaders
 
