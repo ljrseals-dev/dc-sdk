@@ -20,7 +20,7 @@ The existing FP32 transformer and DCM1 behavior remain unchanged. These primitiv
 
 `float_to_fp16` and `fp16_to_float` convert IEEE-754 binary32 and binary16 bit patterns without relying on target-native half types. Encoding uses round-to-nearest, ties-to-even; signed zero, subnormals, infinities, and NaNs are handled. This does not yet add FP16 model storage or a FP16 transformer execution path.
 
-### Decoder memory planning
+### FP16 KV cache execution\n\n`KVCache` now supports selectable FP32 or FP16 storage. FP16 mode stores keys and values as binary16 payloads, converts on write, and converts back to FP32 for attention score/value accumulation. The transformer weight path remains FP32; this change compresses only the persistent KV payload. The default cache remains FP32 for compatibility. Quantized INT8/INT4 KV storage is not implemented.\n\n### Decoder memory planning
 
 `estimate_decoder_memory` uses checked size arithmetic to estimate the existing decoder parameter layout, weight payload bytes for FP32/FP16/INT8/INT4, grouped FP32 quantization-scale metadata for INT8/INT4, FP32/FP16 KV cache storage, and a conservative forward-pass scratch-vector allowance. INT4 payload accounting includes odd-element padding.
 
