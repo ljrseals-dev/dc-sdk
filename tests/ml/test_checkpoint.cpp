@@ -41,6 +41,7 @@ std::vector<std::uint8_t> fixture(const std::string& mutation={}) {
  }
  if(mutation=="missing") r.pop_back();
  if(mutation=="extra") add("unexpected.weight",{1});
+ if(mutation=="duplicate") r[1].name=r[0].name;
  if(mutation=="dtype") r[0].dtype=2;
  if(mutation=="shape") r[0].shape={vocab,h+1};
  
@@ -89,6 +90,7 @@ int main() {
         "all synthetic model weight fields mapped");
   rejects([&]{(void)load_llama32_dcm1(fixture("missing"));},"missing tensor rejected");
   rejects([&]{(void)load_llama32_dcm1(fixture("extra"));},"unexpected tensor rejected");
+  rejects([&]{(void)load_llama32_dcm1(fixture("duplicate"));},"duplicate tensor rejected");
   rejects([&]{(void)load_llama32_dcm1(fixture("shape"));},"shape mismatch rejected");
   rejects([&]{(void)load_llama32_dcm1(fixture("dtype"));},"dtype mismatch rejected");
   rejects([&]{(void)load_llama32_dcm1(fixture("untied"));},"tied output mismatch rejected");
