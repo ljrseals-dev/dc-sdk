@@ -62,7 +62,8 @@ void validate_weights(const ModelConfig& c, const ModelWeights& w) {
     }
 }
 
-template <typename Layer>\nfloat cache_read(const Layer& state, bool keys,
+template <typename Layer>
+float cache_read(const Layer& state, bool keys,
                  DataType type, std::size_t index) {
     if (type == DataType::FP16) {
         const auto& values = keys ? state.keys_fp16 : state.values_fp16;
