@@ -20,7 +20,7 @@ std::size_t mul(std::size_t a,std::size_t b) {
  return a*b;
 }
 }
-InferenceWorkspace::InferenceWorkspace(const ModelConfig& c) : cache_(c) {
+InferenceWorkspace::InferenceWorkspace(const ModelConfig& c) : config_(c), cache_(c) {
  const auto kv=mul(static_cast<std::size_t>(c.layers),
                    mul(static_cast<std::size_t>(c.context_length),
                        mul(static_cast<std::size_t>(c.key_value_heads),
@@ -35,8 +35,11 @@ void InferenceWorkspace::reset() noexcept {
  logits_.clear();
 }
 std::size_t InferenceWorkspace::used_bytes() const noexcept {
- return cache_.length()==0 ? logits_.capacity()*sizeof(float) :
-        cache_.length()*0U+logits_.capacity()*sizeof(float);
+ const std::size_t width=static_cast<std::size_t>(config_.key_value_heads)*
+                         (config_.hidden_size/config_.attention_heads);
+ const std::size_t active=cache_.length()*static_cast<std::size_t>(config_.layers)*
+                          width*2U*sizeof(float);
+ return active+logits_.capacity()*sizeof(float);
 }
 GenerationSession::GenerationSession(const TransformerModel& model):model_(model){}
 const std::vector<float>& GenerationSession::prefill(
@@ -94,9 +97,9 @@ MemoryEstimate estimate_memory(const ModelConfig& c,std::size_t tokenizer_bytes)
  const auto cache_bytes=mul(cache_floats,sizeof(float));
  const auto activation_floats=add(mul(h,8U),add(mul(f,3U),mul(v,1U)));
  const auto activation_bytes=mul(activation_floats,sizeof(float));
- const auto workspace_bytes=add(activation_bytes,cache_bytes);
+ const auto workspace_bytes=activation_bytes;
  auto total=add(weights,cache_bytes);
- total=add(total,workspace_bytes);
+ total=add(total,activation_bytes);
  total=add(total,tokenizer_bytes);
  MemoryEstimate out;
  out.model_weight_bytes=weights; out.kv_cache_bytes=cache_bytes;
