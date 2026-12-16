@@ -8,10 +8,13 @@ from pathlib import Path
 import re
 import sys
 
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 from deploy.dc_transport import TransportError, make_transport
 from deploy.manifest import write_manifest
 
-ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG = ROOT / "deploy" / "dc_config.json"
 DEFAULT_ARTIFACTS = ROOT / "build" / "artifacts"
 RESULT_LINE = re.compile(r"^TEST_(PASS|FAIL)(?::[ \t].*)?$", re.MULTILINE)
