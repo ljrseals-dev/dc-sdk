@@ -27,6 +27,17 @@ def load_config(path: Path) -> dict:
         raise ValueError(f"cannot read deployment config {path}: {exc}") from exc
     if not isinstance(value, dict):
         raise ValueError("deployment config must be a JSON object")
+    if value.get("transport", "ip") not in ("ip", "serial"):
+        raise ValueError("config transport must be 'ip' or 'serial'")
+    for key in ("console_ip", "serial_port", "console_revision", "adapter", "host_interface"):
+        if key in value and not isinstance(value[key], str):
+            raise ValueError(f"config {key} must be a string")
+    baud = value.get("serial_baud", 1500000)
+    if isinstance(baud, bool) or not isinstance(baud, int) or baud <= 0:
+        raise ValueError("config serial_baud must be a positive integer")
+    timeout = value.get("timeout_seconds")
+    if timeout is not None and (isinstance(timeout, bool) or not isinstance(timeout, int) or timeout <= 0):
+        raise ValueError("config timeout_seconds must be a positive integer or null")
     return value
 
 
@@ -40,7 +51,7 @@ def parse_console_result(output: str) -> tuple[str, str]:
             "console must emit exactly one complete TEST_PASS or TEST_FAIL line; "
             f"found {len(marker_lines)} candidate lines"
         )
-    match = re.fullmatch(r"TEST_(PASS|FAIL)(?::[ \\t].*)?", marker_lines[0])
+    match = re.fullmatch(r"TEST_(PASS|FAIL)(?::.*)?", marker_lines[0])
     if match is None:
         raise ValueError(f"malformed console result line: {marker_lines[0]!r}")
     return match.group(1), marker_lines[0]
