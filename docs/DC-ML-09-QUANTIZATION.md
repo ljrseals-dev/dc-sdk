@@ -20,26 +20,25 @@ The existing FP32 transformer and DCM1 behavior remain unchanged. These primitiv
 
 `float_to_fp16` and `fp16_to_float` convert IEEE-754 binary32 and binary16 bit patterns without relying on target-native half types. Encoding uses round-to-nearest, ties-to-even; signed zero, subnormals, infinities, and NaNs are handled. This does not yet add FP16 model storage or a FP16 transformer execution path.
 
+### Decoder memory planning
+
+`estimate_decoder_memory` uses checked size arithmetic to estimate the existing decoder parameter layout, weight payload bytes for FP32/FP16/INT8/INT4, grouped FP32 quantization-scale metadata for INT8/INT4, FP32/FP16 KV cache storage, and a conservative forward-pass scratch-vector allowance. INT4 payload accounting includes odd-element padding.
+
+This is a planning estimate, not an enforced runtime budget. It excludes container headers, alignment, allocator overhead, tokenizer memory, program code, KallistiOS/system memory, and any target-specific workspace not represented by the current portable forward implementation. KV cache estimates are intentionally limited to FP32/FP16 because quantized KV storage is not implemented.
+
 ## Numerical definitions
 
-For INT8, each row/group partial is accumulated as:
-
-`sum((q_weight - zero_point) * q_input)`
-
-and scaled by `input_scale * weight_scale[row, group]`. Symmetric mode uses zero point zero.
+For INT8, each row/group partial is accumulated as `sum((q_weight - zero_point) * q_input)` and scaled by `input_scale * weight_scale[row, group]`. Symmetric mode uses zero point zero.
 
 For INT4, each row/group partial is `sum(q_int4 * input_float)` and is multiplied by its positive group scale.
 
 ## Tests authored
 
-`tests/ml/test_quantized.cpp` covers:
-- Existing symmetric and asymmetric INT8 arithmetic and rejection cases.
-- INT4 signed nibble pack/unpack round trip.
-- INT4 grouped matrix-vector arithmetic.
-- Rejection of values outside [-8, 7].
-- FP16 normal values, signed values, zero, maximum finite value, minimum subnormal, infinity, NaN, and a ties-to-even underflow case.
+- `tests/ml/test_quantized.cpp`: INT8 arithmetic/rejection cases, INT4 packing and matvec, FP16 normal/subnormal/edge-case conversions.
+- `tests/ml/test_memory.cpp`: FP32/FP16/INT8/INT4 payload sizing, scale metadata, KV cache sizing, total accounting, and invalid-option rejection.
+- `tests/ml/Makefile`: both test executables are included in `all` and `test`.
 
-The test source is written. It has not been executed in this environment. The repository CI result must be checked after the pull request is opened.
+The test source is written. It has not been executed in this environment. The repository CI result must be checked before claiming success.
 
 ## Explicitly not complete
 
