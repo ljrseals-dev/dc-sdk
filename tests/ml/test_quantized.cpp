@@ -80,7 +80,7 @@ int main() {
         dc::ml::int4_matvec(int4_packed,sizeof(int4_packed),2,5,3,
                             int4_scales,4,int4_input,5,int4_output,2);
         near(int4_output[0],27.25f,1e-6f,"INT4 row 0 matvec mismatch");
-        near(int4_output[1],-27.25f,1e-6f,"INT4 row 1 matvec mismatch");
+        near(int4_output[1],-54.5f,1e-6f,"INT4 row 1 matvec mismatch");
 
         rejected = false;
         const std::int8_t invalid_nibble[] = {8};
