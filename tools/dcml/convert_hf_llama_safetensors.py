@@ -274,7 +274,15 @@ def expected_shapes(config: dict) -> Tuple[dict, dict]:
 
 
 def convert(source: Path, output: Path, source_id: str, max_bytes: int) -> dict:
+    if not source_id or not source_id.strip():
+        fail("source_id must identify the exact source model and revision")
     config, source_tensors, source_files = discover_tensors(source)
+    output_resolved = output.resolve()
+    if output_resolved in {path.resolve() for path in source_files}:
+        fail("output path must not overwrite a source checkpoint file")
+    report_path = output.with_suffix(output.suffix + ".report.json")
+    if output.exists() or report_path.exists():
+        fail("output or conversion report already exists; choose a new path")
     shapes, meta = expected_shapes(config)
     mapped = {}
     for original, value in source_tensors.items():
@@ -303,6 +311,15 @@ def convert(source: Path, output: Path, source_id: str, max_bytes: int) -> dict:
         if estimated_payload > max_bytes:
             fail(f"converted payload exceeds configured limit ({max_bytes} bytes)")
     names = sorted(shapes)
+    if len(names) > 65535:
+        fail("DCM1 tensor count exceeds the parser limit")
+    manifest_size = sum(4 + len(shape) * 4 + 16 + len(name.encode("utf-8"))
+                        for name, shape in shapes.items())
+    estimated_file_size = align16(HEADER_SIZE + manifest_size) + estimated_payload
+    if estimated_file_size > max_bytes:
+        fail(f"converted artifact exceeds configured limit ({max_bytes} bytes)")
+    if any(dim > 0xFFFFFFFF for shape in shapes.values() for dim in shape):
+        fail("tensor dimension exceeds DCM1 uint32 range")
     manifest = bytearray()
     payload = bytearray()
     embedding_copy = None
@@ -375,7 +392,6 @@ def convert(source: Path, output: Path, source_id: str, max_bytes: int) -> dict:
         "conversion": "F32/F16/BF16 -> FP32; no quantization",
         "validation": "shape, tensor-set, finite-value, tied-weight, offsets and SHA-256 checks",
     }
-    report_path = output.with_suffix(output.suffix + ".report.json")
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return report
 
