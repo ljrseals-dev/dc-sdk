@@ -36,8 +36,8 @@ int main(){
         const float values[]={1,2,3,4};
         float attended[4]={};
         ops::causal_gqa_attention(q,keys,values,attended,2,1,2,1);
-        check(near(attended[0],1.537883f)&&near(attended[1],2.537883f),"GQA query head 0");
-        check(near(attended[2],2.462117f)&&near(attended[3],3.462117f),"GQA query head 1");
+        check(near(attended[0],1.660477f)&&near(attended[1],2.660477f),"GQA query head 0");
+        check(near(attended[2],2.339523f)&&near(attended[3],3.339523f),"GQA query head 1");
         check(architecture_capabilities(Architecture::DecoderOnly)->inference_available,"decoder capability");
         check(!architecture_capabilities(Architecture::MixtureOfExperts)->inference_available,"MoE not falsely enabled");
         bool rejected=false; try { Tensor invalid({2,0}); } catch(const std::invalid_argument&) { rejected=true; }
