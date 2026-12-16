@@ -91,6 +91,27 @@ class ConverterTests(unittest.TestCase):
         self.assertTrue(output.with_suffix(".dcm1.report.json").is_file())
         self.assertLessEqual(manifest_offset + manifest_length, payload_offset)
 
+    def test_materializes_omitted_tied_output(self):
+        tensors = fixture_tensors()
+        del tensors["lm_head.weight"]
+        write_safetensors(self.root / "model.safetensors", tensors)
+        report = CONVERTER.convert(self.root, self.root / "tied.dcm1", "fixture", 1024 * 1024)
+        self.assertTrue(report["tied_output_materialized_from_embedding"])
+
+    def test_rejects_untied_output(self):
+        tensors = fixture_tensors()
+        shape, values = tensors["lm_head.weight"]
+        tensors["lm_head.weight"] = (shape, [0.5] + values[1:])
+        write_safetensors(self.root / "model.safetensors", tensors)
+        with self.assertRaises(ValueError):
+            CONVERTER.convert(self.root, self.root / "untied.dcm1", "fixture", 1024 * 1024)
+
+    def test_preflights_output_size_limit(self):
+        output = self.root / "too-large.dcm1"
+        with self.assertRaises(ValueError):
+            CONVERTER.convert(self.root, output, "fixture", 1)
+        self.assertFalse(output.exists())
+
     def test_rejects_unsupported_activation(self):
         path = self.root / "config.json"
         config = json.loads(path.read_text(encoding="utf-8"))
