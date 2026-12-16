@@ -33,14 +33,21 @@ namespace {
 void check(bool v,const char* m){if(!v)throw std::runtime_error(m);}
 ModelWeights weights(const ModelConfig& c) {
  const std::size_t h=c.hidden_size,d=h/c.attention_heads,kv=c.key_value_heads*d,f=c.feed_forward_size;
- ModelWeights w; w.token_embedding.assign(static_cast<std::size_t>(c.vocab_size)*h,0.0f);
- w.final_norm.assign(h,1.0f);w.vocabulary_projection.assign(static_cast<std::size_t>(c.vocab_size)*h,0.0f);
+ ModelWeights w; w.token_embedding.resize(static_cast<std::size_t>(c.vocab_size)*h);
+ w.final_norm.assign(h,1.0f);w.vocabulary_projection.resize(static_cast<std::size_t>(c.vocab_size)*h);
+ const auto fill=[](std::vector<float>& values,float scale) {
+  for(std::size_t i=0;i<values.size();++i)
+   values[i]=static_cast<float>(static_cast<int>(i%11U)-5)*scale;
+ };
+ fill(w.token_embedding,0.01f);fill(w.vocabulary_projection,0.02f);
  w.layers.resize(c.layers);
  for(auto& l:w.layers) {
-  l.attention_norm.assign(h,1.0f);l.query.assign(h*h,0.0f);l.key.assign(kv*h,0.0f);
-  l.value.assign(kv*h,0.0f);l.attention_output.assign(h*h,0.0f);
-  l.feed_forward_norm.assign(h,1.0f);l.gate.assign(f*h,0.0f);l.up.assign(f*h,0.0f);
-  l.down.assign(h*f,0.0f);
+  l.attention_norm.assign(h,1.0f);l.query.resize(h*h);l.key.resize(kv*h);
+  l.value.resize(kv*h);l.attention_output.resize(h*h);
+  l.feed_forward_norm.assign(h,1.0f);l.gate.resize(f*h);l.up.resize(f*h);
+  l.down.resize(h*f);
+  fill(l.query,0.015f);fill(l.key,0.012f);fill(l.value,0.013f);
+  fill(l.attention_output,0.01f);fill(l.gate,0.008f);fill(l.up,0.009f);fill(l.down,0.01f);
  }
  return w;
 }
@@ -113,6 +120,21 @@ int main() {
   check(allocation_count.load(std::memory_order_relaxed)==0,
         "steady-state forward_into performs zero heap allocations");
   check(workspace.cache_length()==6,"zero-allocation loop advanced KV cache");
+
+  // Multi-head attention and a different context size remain configuration-safe.
+  ModelConfig mha=c;mha.key_value_heads=2;mha.context_length=6;
+  TransformerModel mha_model(mha,weights(mha));
+  InferenceWorkspace mha_workspace(mha);
+  const auto mha_logits=session.prefill(prompt,workspace);
+  (void)mha_logits;
+  GenerationSession mha_session(mha_model);
+  const auto mha_prefill=mha_session.prefill(prompt,mha_workspace);
+  KVCache mha_reference=mha_model.make_cache();
+  std::vector<float> mha_reference_logits;
+  for(const auto token:prompt)mha_reference_logits=mha_model.forward(token,mha_reference);
+  check(mha_prefill==mha_reference_logits,"multi-head prefill matches allocating reference");
+  check(mha_workspace.cache_length()==prompt.size(),"multi-head KV cache populated");
+
   std::cout<<"DC-ML inference tests passed\n";return 0;
  } catch(const std::exception& e) {
   track_allocations.store(false,std::memory_order_relaxed);
