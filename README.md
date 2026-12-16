@@ -27,7 +27,7 @@ source kos/environ.sh
 make
 ```
 
-CDI packaging is a separate step and requires the configured disc tool:
+Build the pinned KallistiOS PC-side deployment clients (Ethernet and serial) locally with `make dc-tools`. Deployment targets build these clients automatically. See [dc-tool build and loader requirements](toolchain/dcload/README.md).\n\nCDI packaging is a separate step and requires the configured disc tool:
 
 ```bash
 make verify-tools
