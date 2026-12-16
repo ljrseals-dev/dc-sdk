@@ -29,7 +29,9 @@ class DcLoadTransport:
 
     def __init__(self, executable: str, timeout_seconds: int | None = None) -> None:
         self.executable = executable
-        self.timeout_seconds = timeout_seconds or self.timeout_seconds
+        if timeout_seconds is not None and timeout_seconds <= 0:
+            raise ValueError("timeout must be positive")
+        self.timeout_seconds = timeout_seconds if timeout_seconds is not None else self.timeout_seconds
 
     def command(self, elf: Path) -> Sequence[str]:
         raise NotImplementedError
