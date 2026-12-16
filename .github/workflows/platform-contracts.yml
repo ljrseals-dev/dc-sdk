@@ -1,0 +1,27 @@
+name: Platform system contracts
+on:
+  push:
+    paths:
+      - ".github/workflows/platform-contracts.yml"
+      - "platform/system.hpp"
+      - "tests/platform-system-contracts.cpp"
+  pull_request:
+    paths:
+      - ".github/workflows/platform-contracts.yml"
+      - "platform/system.hpp"
+      - "tests/platform-system-contracts.cpp"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cxx17-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile portable system contracts
+        run: c++ -std=c++17 -Wall -Wextra -Werror -pedantic -I. tests/platform-system-contracts.cpp -o /tmp/dc-sdk-platform-contracts
+      - name: Run portable system contract tests
+        run: /tmp/dc-sdk-platform-contracts
