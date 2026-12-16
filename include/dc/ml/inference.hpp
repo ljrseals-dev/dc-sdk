@@ -14,6 +14,8 @@ class InferenceWorkspace {
 public:
  explicit InferenceWorkspace(const ModelConfig& config);
  void reset() noexcept;
+ void forward_token(const TransformerModel& model,std::uint32_t token);
+ const std::vector<float>& logits() const noexcept { return logits_; }
  std::size_t cache_length() const noexcept { return cache_.length(); }
  std::size_t cache_capacity() const noexcept { return cache_.capacity(); }
  std::size_t capacity_bytes() const noexcept { return capacity_bytes_; }
