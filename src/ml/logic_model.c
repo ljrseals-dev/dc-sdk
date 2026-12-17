@@ -3,12 +3,13 @@
 dc_logic_status dc_logic_model_validate(const dc_logic_model *m){
  uint32_t i;
  if(!m||!m->input_count||!m->output_count||(m->gate_count&&!m->gates)||!m->outputs)return DC_LOGIC_INVALID_ARGUMENT;
+ if((size_t)m->gate_count>SIZE_MAX/sizeof(uint32_t))return DC_LOGIC_INVALID_ARGUMENT;
  for(i=0;i<m->gate_count;i++){uint32_t lim=m->input_count+i;if(lim<m->input_count||m->gates[i].input_a>=lim||m->gates[i].input_b>=lim||m->gates[i].input_c>=lim)return DC_LOGIC_INVALID_TOPOLOGY;}
  for(i=0;i<m->output_count;i++){uint32_t lim=m->input_count+m->gate_count;if(lim<m->input_count||m->outputs[i]>=lim)return DC_LOGIC_INVALID_TOPOLOGY;}
  return DC_LOGIC_OK;
 }
 size_t dc_logic_model_workspace_bytes(const dc_logic_model*m){return m?(size_t)m->gate_count*sizeof(uint8_t):0u;}
-size_t dc_logic_model_packed_workspace_bytes(const dc_logic_model*m){return m?(size_t)m->gate_count*sizeof(uint32_t):0u;}
+size_t dc_logic_model_packed_workspace_bytes(const dc_logic_model*m){return m&&((size_t)m->gate_count<=SIZE_MAX/sizeof(uint32_t))?(size_t)m->gate_count*sizeof(uint32_t):0u;}
 dc_logic_status dc_logic_model_eval(const dc_logic_model*m,const uint8_t*in,size_t ni,uint8_t*out,size_t no,void*work,size_t n){
  uint8_t*g=(uint8_t*)work;uint32_t i;dc_logic_status s=dc_logic_model_validate(m);if(s)return s;
  if(!in||!out||ni!=m->input_count||no<m->output_count)return DC_LOGIC_INVALID_ARGUMENT;

@@ -10,7 +10,8 @@ int main(void){
  assert(dc_logic_model_eval(&m,in,3u,out,2u,ws,sizeof(ws))==DC_LOGIC_OK);assert(out[0]==1u&&out[1]==1u);
  assert(dc_logic_model_eval(&m,in,3u,out,2u,ws,1u)==DC_LOGIC_WORKSPACE_TOO_SMALL);
  assert(dc_logic_model_eval_packed(&m,pin,3u,pout,2u,pws,sizeof(pws))==DC_LOGIC_OK);
- assert(pout[0]==dc_logic_eval3x32(0xE8u,pin[0],pin[1],pin[2]));
+ assert(pout[1]==dc_logic_eval3x32(0xE8u,pin[0],pin[1],pin[2]));
+ assert(pout[0]==dc_logic_eval3x32(0x96u,pin[0],pin[1],pout[1]));
  {const dc_logic_gate badg={0u,0u,1u,5u};dc_logic_model bad={3u,1u,1u,&badg,outputs};assert(dc_logic_model_validate(&bad)==DC_LOGIC_INVALID_TOPOLOGY);}
  {const uint32_t badout=99u;dc_logic_model bad={3u,0u,1u,0,&badout};assert(dc_logic_model_validate(&bad)==DC_LOGIC_INVALID_TOPOLOGY);}
  puts("DC-ML logic model tests passed (topology; scalar; packed; workspace)");return 0;
