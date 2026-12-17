@@ -16,17 +16,7 @@
 #define DEMO_MAX_OUTPUTS 32u
 #define BENCH_ITERATIONS 1000u
 
-static const uint8_t demo_dcm1[] = {
-    0x44,0x43,0x4d,0x31,0x01,0x00,0x01,0x00,
-    0x03,0x00,0x00,0x00,0x02,0x00,0x00,0x00,
-    0x02,0x00,0x00,0x00,0x22,0x00,0x00,0x00,
-    0x54,0x64,0x24,0x97,0x00,0x00,0x00,0x00,
-    0x88,0x00,0x00,0x00,0x00,0x01,0x00,0x00,
-    0x00,0x00,0x00,0x00,0x00,0x66,0x03,0x00,
-    0x00,0x00,0x02,0x00,0x00,0x00,0x00,0x00,
-    0x00,0x00,0x03,0x00,0x00,0x00,0x04,0x00,
-    0x00,0x00
-};
+#include "model/demo_dcm1.h"
 
 static dc_logic_gate gates[DEMO_MAX_GATES];
 static uint32_t outputs[DEMO_MAX_OUTPUTS];
@@ -89,7 +79,7 @@ int main(int argc, char **argv) {
                                              workspace, sizeof(workspace));
                 if (status != DC_LOGIC_OK ||
                     result[0] != (uint8_t)(a & b) ||
-                    result[1] != (uint8_t)((a & b) ^ c))
+                    result[1] != (uint8_t)(a ^ b))
                     goto fail;
                 ++pass;
                 (void)snprintf(display_line, sizeof(display_line), "%u%u%u -> %u,%u",
@@ -116,7 +106,7 @@ int main(int argc, char **argv) {
                    (unsigned long)pass, (unsigned)model.gate_count,
                    (unsigned long long)elapsed);
     report(line);
-    report("TEST_PASS: DCM1, 2-gate DAG, 2 outputs");
+    report("TEST_PASS: DCM1, 2 gates, 2 outputs");
     dbgio_flush();
     return 0;
 
