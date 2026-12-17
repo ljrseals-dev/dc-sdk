@@ -18,7 +18,7 @@ def _metrics(model, rows):
     }
 
 
-def fit(dataset, seed=42, validation_fraction=.25, epochs=100,
+def fit(dataset, seed=42, validation_fraction=0.0, epochs=100,
         batch_size=32, hidden_gates=0, patience=15):
     """Train a fixed-topology LUT3 DAG with seeded mini-batch coordinate descent.
 
