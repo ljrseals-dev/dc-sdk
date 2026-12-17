@@ -2,9 +2,9 @@ name: DC-ML Boolean logic runtime
 on:
   push:
     branches: [main, "feat/dreamcast-lop3-logic-runtime"]
-    paths: ["include/dc/ml/logic.h", "src/ml/logic.c", "tests/ml/test_logic.c", "tests/ml/Makefile.logic", ".github/workflows/dc-ml-logic.yml"]
+    paths: ["include/dc/ml/logic.h", "include/dc/ml/logic_model.h", "src/ml/logic.c", "src/ml/logic_model.c", "tests/ml/test_logic.c", "tests/ml/test_logic_model.c", "tests/ml/Makefile.logic", ".github/workflows/dc-ml-logic.yml"]
   pull_request:
-    paths: ["include/dc/ml/logic.h", "src/ml/logic.c", "tests/ml/test_logic.c", "tests/ml/Makefile.logic", ".github/workflows/dc-ml-logic.yml"]
+    paths: ["include/dc/ml/logic.h", "include/dc/ml/logic_model.h", "src/ml/logic.c", "src/ml/logic_model.c", "tests/ml/test_logic.c", "tests/ml/test_logic_model.c", "tests/ml/Makefile.logic", ".github/workflows/dc-ml-logic.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,10 +15,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build and run C11 Boolean LUT tests
+      - name: Build and run C11 logic and model tests
         run: make -C tests/ml -f Makefile.logic clean test
       - name: Verify C++17 header compatibility
         run: |
-          printf '#include "dc/ml/logic.h"\nint main() { return dc_logic_eval3(0x96u, 1u, 0u, 1u) > 1u; }\n' > /tmp/logic_abi.cpp
-          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude /tmp/logic_abi.cpp src/ml/logic.c -o /tmp/logic_abi
+          printf '#include "dc/ml/logic_model.h"\nint main() { return dc_logic_eval3(0x96u, 1u, 0u, 1u) > 1u; }\n' > /tmp/logic_abi.cpp
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude /tmp/logic_abi.cpp src/ml/logic.c src/ml/logic_model.c -o /tmp/logic_abi
           /tmp/logic_abi
