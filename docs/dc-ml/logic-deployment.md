@@ -1,0 +1,2 @@
+# Logic model deployment
+Host training is not run on Dreamcast. The C reader `dc_logic_dcm1_read` accepts a bounded byte buffer and caller-owned gate/output arrays, validates DCM1 header, payload size, checksum and topology, then supplies `dc_logic_model` for scalar or packed inference. Host tests are not SH-4 cross-compilation, emulator, or hardware evidence. Run `make -C tests/ml -f Makefile.logic clean test`.

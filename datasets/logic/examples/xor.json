@@ -1,0 +1,91 @@
+{
+  "format": "DC-ML-LOGIC-DATASET-1",
+  "input_width": 3,
+  "output_width": 1,
+  "metadata": {
+    "name": "xor",
+    "description": "Two-input XOR; third input ignored."
+  },
+  "samples": [
+    {
+      "input": [
+        0,
+        0,
+        0
+      ],
+      "output": [
+        0
+      ]
+    },
+    {
+      "input": [
+        1,
+        0,
+        0
+      ],
+      "output": [
+        1
+      ]
+    },
+    {
+      "input": [
+        0,
+        1,
+        0
+      ],
+      "output": [
+        1
+      ]
+    },
+    {
+      "input": [
+        1,
+        1,
+        0
+      ],
+      "output": [
+        0
+      ]
+    },
+    {
+      "input": [
+        0,
+        0,
+        1
+      ],
+      "output": [
+        0
+      ]
+    },
+    {
+      "input": [
+        1,
+        0,
+        1
+      ],
+      "output": [
+        1
+      ]
+    },
+    {
+      "input": [
+        0,
+        1,
+        1
+      ],
+      "output": [
+        1
+      ]
+    },
+    {
+      "input": [
+        1,
+        1,
+        1
+      ],
+      "output": [
+        0
+      ]
+    }
+  ]
+}
