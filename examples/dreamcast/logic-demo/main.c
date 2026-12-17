@@ -32,6 +32,8 @@ static dc_logic_gate gates[DEMO_MAX_GATES];
 static uint32_t outputs[DEMO_MAX_OUTPUTS];
 static uint8_t workspace[DEMO_MAX_GATES];
 static dc_logic_model model;
+static uint8_t bad_dcm1[sizeof(demo_dcm1)];
+static char display_line[96];
 static int video_row = 8;
 
 static void report(const char *line) {
@@ -41,9 +43,7 @@ static void report(const char *line) {
 }
 
 int main(int argc, char **argv) {
-    uint8_t bad[sizeof(demo_dcm1)];
     uint8_t input[3], result[2];
-    char line[96];
     uint32_t a, b, c, pass = 0u;
     uint64_t elapsed, start;
     dc_logic_status status;
@@ -66,11 +66,11 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    memcpy(bad, demo_dcm1, sizeof(bad));
-    bad[24] ^= 0x01u;
+    memcpy(bad_dcm1, demo_dcm1, sizeof(bad_dcm1));
+    bad_dcm1[24] ^= 0x01u;
     {
         dc_logic_model rejected;
-        if (dc_logic_dcm1_read(bad, sizeof(bad), gates, DEMO_MAX_GATES,
+        if (dc_logic_dcm1_read(bad_dcm1, sizeof(bad_dcm1), gates, DEMO_MAX_GATES,
                                outputs, DEMO_MAX_OUTPUTS, &rejected) == DC_LOGIC_OK) {
             report("TEST_FAIL: malformed CRC accepted");
             dbgio_flush();
@@ -92,10 +92,10 @@ int main(int argc, char **argv) {
                     result[1] != (uint8_t)((a & b) ^ c))
                     goto fail;
                 ++pass;
-                (void)snprintf(line, sizeof(line), "%u%u%u -> %u,%u",
+                (void)snprintf(display_line, sizeof(display_line), "%u%u%u -> %u,%u",
                                (unsigned)a, (unsigned)b, (unsigned)c,
                                (unsigned)result[0], (unsigned)result[1]);
-                report(line);
+                report(display_line);
             }
         }
     }
