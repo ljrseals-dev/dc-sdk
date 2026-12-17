@@ -73,7 +73,8 @@ int main(int argc, char **argv) {
                                 gates, DEMO_MAX_GATES, outputs,
                                 DEMO_MAX_OUTPUTS, &model);
     if (status != DC_LOGIC_OK || model.gate_count != 2u ||
-        model.output_count > DEMO_MAX_OUTPUTS || model.input_count != DEMO_MAX_INPUTS) {
+        model.output_count != 2u || model.output_count > DEMO_MAX_OUTPUTS ||
+        model.input_count != 3u || model.input_count > DEMO_MAX_INPUTS) {
         report("TEST_FAIL: DCM1 load or bounds validation");
         dbgio_flush();
         return 1;
