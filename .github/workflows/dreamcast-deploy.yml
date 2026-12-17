@@ -57,12 +57,17 @@ jobs:
           name: dc-ml-11-trained-model-package
           path: build/dc-ml-11-trained-package/
   kos-compile:
+    needs: offline-tests
     if: ${{ vars.KOS_TOOLCHAIN_READY == 'true' }}
     runs-on: [self-hosted, dreamcast-kos]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
+      - uses: actions/download-artifact@v4
+        with:
+          name: dc-ml-11-trained-model-package
+          path: build/dc-ml-11-trained-package
       - name: Compile DC-ML-11 for SH-4
         env:
           KOS_BASE: ${{ vars.KOS_BASE }}
@@ -72,6 +77,11 @@ jobs:
           test -f "$KOS_BASE/environ.sh"
           source "$KOS_BASE/environ.sh"
           mkdir -p build/dc-ml-11
+          cp build/dc-ml-11-trained-package/manifest.json build/dc-ml-11/model-manifest.json
+          cp build/dc-ml-11-trained-package/model.dcm1 examples/dreamcast/logic-demo/model/demo.dcm1
+          python -m tools.logic.validate --model examples/dreamcast/logic-demo/model/demo.dcm1
+          python -c "import hashlib,json,pathlib; m=json.load(open('build/dc-ml-11/model-manifest.json')); d=pathlib.Path('examples/dreamcast/logic-demo/model/demo.dcm1').read_bytes(); assert hashlib.sha256(d).hexdigest()==m['model']['sha256']"
+          sha256sum examples/dreamcast/logic-demo/model/demo.dcm1 | tee build/dc-ml-11/deployed-model-sha256.txt
           git -C kos rev-parse HEAD | tee build/dc-ml-11/kos-commit.txt
           test "$(git -C kos rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
           ACTUAL_GCC_VERSION="$(sh-elf-gcc -dumpfullversion -dumpversion)"
