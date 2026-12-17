@@ -122,17 +122,18 @@ def fit(dataset, seed=42, validation_fraction=0.2, holdout_fraction=0.2,
             for gate_index in range(len(model.gates)):
                 gate = model.gates[gate_index]
                 current = gate.truth_table
-                baseline = _metrics(model, batch)["loss"]
-                selected = current
-                selected_loss = baseline
+                current_loss = _metrics(model, batch)["loss"]
                 for bit in range(8):
+                    # Apply each accepted coordinate update immediately so
+                    # later coordinates are evaluated against the new table.
                     candidate = current ^ (1 << bit)
                     model.gates[gate_index] = Gate(candidate, gate.inputs)
                     candidate_loss = _metrics(model, batch)["loss"]
-                    if candidate_loss < selected_loss:
-                        selected = candidate
-                        selected_loss = candidate_loss
-                model.gates[gate_index] = Gate(selected, gate.inputs)
+                    if candidate_loss < current_loss:
+                        current = candidate
+                        current_loss = candidate_loss
+                    else:
+                        model.gates[gate_index] = Gate(current, gate.inputs)
 
         if samples_processed != len(train_rows):
             raise AssertionError("epoch did not process every training sample")
