@@ -112,6 +112,45 @@ jobs:
             command -v "$tool"
             sha256sum "$(command -v "$tool")"
           done | tee build/dc-ml-11-r2/toolchain-manifest.txt
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, shutil, subprocess
+          kos = pathlib.Path(os.environ["KOS_BASE"])
+          profile = (kos / "utils/dc-chain/profiles/profile.stable.mk").read_text()
+          def profile_value(key):
+              for line in profile.splitlines():
+                  if line.startswith(key + "="):
+                      return line.split("=", 1)[1].strip()
+              raise SystemExit("missing KOS stable profile key: " + key)
+          names = ["sh-elf-gcc", "sh-elf-g++", "sh-elf-ar", "sh-elf-objcopy", "sh-elf-objdump", "sh-elf-readelf", "sh-elf-size", "sh-elf-nm", "sh-elf-as"]
+          executables = {}
+          for name in names:
+              path = shutil.which(name)
+              if not path:
+                  raise SystemExit("missing SH-4 tool: " + name)
+              data = pathlib.Path(path).read_bytes()
+              executables[name] = {"path": path, "sha256": hashlib.sha256(data).hexdigest()}
+          libc = subprocess.check_output(["sh-elf-gcc", "-print-file-name=libc.a"], text=True).strip()
+          if not pathlib.Path(libc).is_file():
+              raise SystemExit("SH-4 Newlib libc archive not found: " + libc)
+          manifest = {
+              "kos_commit": subprocess.check_output(["git", "-C", str(kos), "rev-parse", "HEAD"], text=True).strip(),
+              "toolchain_profile": "stable",
+              "target_triple": subprocess.check_output(["sh-elf-gcc", "-dumpmachine"], text=True).strip(),
+              "gcc_version": subprocess.check_output(["sh-elf-gcc", "-dumpfullversion", "-dumpversion"], text=True).strip(),
+              "binutils_version": subprocess.check_output(["sh-elf-as", "--version"], text=True).splitlines()[0],
+              "newlib_profile_version": profile_value("newlib_ver"),
+              "newlib_libc_archive": libc,
+              "newlib_libc_sha256": hashlib.sha256(pathlib.Path(libc).read_bytes()).hexdigest(),
+              "executables": executables
+          }
+          if manifest["gcc_version"] != profile_value("sh_gcc_ver"):
+              raise SystemExit("SH GCC version does not match pinned KOS stable profile")
+          if profile_value("sh_binutils_ver") not in manifest["binutils_version"]:
+              raise SystemExit("SH binutils version does not match pinned KOS stable profile")
+          out = pathlib.Path("build/dc-ml-11-r2/toolchain-manifest.json")
+          out.write_text(json.dumps(manifest, indent=2) + "\\n")
+          print(json.dumps(manifest, indent=2))
+          PY
       - name: Verify trained DCM1 bytes and compile the real KallistiOS application
         run: |
           set -eo pipefail
@@ -122,7 +161,7 @@ jobs:
           cp build/dc-ml-11-trained-package/manifest.json build/dc-ml-11-r2/model-manifest.json
           cp build/dc-ml-11-trained-package/model.dcm1 examples/dreamcast/logic-demo/model/demo.dcm1
           python -m tools.logic.validate --model examples/dreamcast/logic-demo/model/demo.dcm1
-          python -c "import hashlib,json,pathlib; m=json.load(open('build/dc-ml-11-r2/model-manifest.json')); d=pathlib.Path('examples/dreamcast/logic-demo/model/demo.dcm1').read_bytes(); assert hashlib.sha256(d).hexdigest()==m['model']['sha256']; assert len(d)==m['model']['size_bytes']"
+          python -c "import hashlib,json,pathlib; m=json.load(open('build/dc-ml-11-r2/model-manifest.json')); d=pathlib.Path('examples/dreamcast/logic-demo/model/demo.dcm1').read_bytes(); assert hashlib.sha256(d).hexdigest()==m['model']['sha256']; assert len(d)==m['model']['bytes']"
           sha256sum examples/dreamcast/logic-demo/model/demo.dcm1 | tee build/dc-ml-11-r2/deployed-model-sha256.txt
           test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
           make -C examples/dreamcast/logic-demo clean
