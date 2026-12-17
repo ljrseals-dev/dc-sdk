@@ -120,6 +120,39 @@ int main(void) {
                                workspace, sizeof(workspace)) == DC_LOGIC_OK);
     assert(result[0] == 1u);
 
+    /* Exercise the checked-in Dreamcast artifact through the same C11 reader. */
+    {
+        FILE *sample = fopen("../../examples/dreamcast/logic-demo/model/demo.dcm1", "rb");
+        uint8_t sample_bytes[128], sample_input[3], sample_result[2], sample_workspace[2];
+        dc_logic_gate sample_gates[2];
+        uint32_t sample_outputs[2];
+        dc_logic_model sample_model;
+        size_t sample_size, i;
+        unsigned x, y, z;
+        assert(sample != NULL);
+        sample_size = fread(sample_bytes, 1u, sizeof(sample_bytes), sample);
+        assert(!ferror(sample));
+        assert(fclose(sample) == 0);
+        assert(sample_size == 66u);
+        assert(read_blob(sample_bytes, sample_size, sample_gates, 2u,
+                         sample_outputs, 2u, &sample_model) == DC_LOGIC_OK);
+        assert(sample_model.input_count == 3u && sample_model.gate_count == 2u &&
+               sample_model.output_count == 2u);
+        for (i = 0u; i < 8u; ++i) {
+            x = (unsigned)(i & 1u);
+            y = (unsigned)((i >> 1u) & 1u);
+            z = (unsigned)((i >> 2u) & 1u);
+            sample_input[0] = (uint8_t)x;
+            sample_input[1] = (uint8_t)y;
+            sample_input[2] = (uint8_t)z;
+            assert(dc_logic_model_eval(&sample_model, sample_input, 3u,
+                                       sample_result, 2u, sample_workspace,
+                                       sizeof(sample_workspace)) == DC_LOGIC_OK);
+            assert(sample_result[0] == (uint8_t)(x & y));
+            assert(sample_result[1] == (uint8_t)((x & y) ^ z));
+        }
+    }
+
     puts("DC-ML DCM1 tests passed (truncation; header; CRC; sizes; topology; outputs; workspace; bounds)");
     return 0;
 }
