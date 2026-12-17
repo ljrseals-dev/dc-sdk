@@ -96,6 +96,12 @@ jobs:
             -e "s|^export DC_TOOLS_BASE=.*|export DC_TOOLS_BASE=\"$DC_TOOLS_BASE\"|" \
             "$KOS_BASE/environ.sh"
           grep -E '^export (KOS_BASE|KOS_CC_BASE|DC_ARM_BASE|DC_TOOLS_BASE)=' "$KOS_BASE/environ.sh"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /opt/toolchains/dc/sh-elf
+            kos/utils/dc-chain
+          key: dc-chain-${{ runner.os }}-kos-b98aac9e9c4feccf896642d0986ff2d0e9e3d13a-stable-gcc13.2.0-binutils2.43-newlib4.3.0.20230120-v1
       - name: Execute pinned SH-4 toolchain bootstrap
         run: |
           set -eo pipefail
@@ -148,7 +154,7 @@ jobs:
           if profile_value("sh_binutils_ver") not in manifest["binutils_version"]:
               raise SystemExit("SH binutils version does not match pinned KOS stable profile")
           out = pathlib.Path("build/dc-ml-11-r2/toolchain-manifest.json")
-          out.write_text(json.dumps(manifest, indent=2) + "\\n")
+          out.write_text(json.dumps(manifest, indent=2) + chr(10))
           print(json.dumps(manifest, indent=2))
           PY
       - name: Verify trained DCM1 bytes and compile the real KallistiOS application
