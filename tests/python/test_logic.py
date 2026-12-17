@@ -60,7 +60,7 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(len(history), 3)
         expected_batches = (history[0]["samples_processed"] + 1) // 2
         self.assertEqual(history[0]["batches"], expected_batches)
-        self.assertEqual(history[0]["samples_processed"], history[0]["final"]["partition_sizes"]["train"])
+        self.assertEqual(history[0]["samples_processed"], history[-1]["final"]["partition_sizes"]["train"])
 
 
 if __name__ == "__main__":
