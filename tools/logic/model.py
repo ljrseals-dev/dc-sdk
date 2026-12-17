@@ -19,5 +19,6 @@ class LogicModel:
         if len(inputs)!=self.input_count or any(v not in (0,1) for v in inputs): raise ValueError("invalid input vector")
         values=list(inputs)
         for g in self.gates:
-            idx=g.inputs[0]|(g.inputs[1]<<1)|(g.inputs[2]<<2);values.append((g.truth_table>>idx)&1)
+            a,b,c=(values[r] for r in g.inputs)
+            idx=a|(b<<1)|(c<<2);values.append((g.truth_table>>idx)&1)
         return [values[r] for r in self.outputs]
