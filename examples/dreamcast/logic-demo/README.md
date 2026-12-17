@@ -2,7 +2,7 @@
 
 Standalone KallistiOS SH-4 application. It embeds the exact DCM1 v1 fixture in `model/demo.dcm1`, validates it with the production C11 reader, rejects a corrupted-CRC copy, evaluates all eight three-input combinations, and reports a repeated-inference timing sample through the KOS debug console and video framebuffer.
 
-The two-gate DAG computes output 0 = A AND B and output 1 = (A AND B) XOR C. It exercises an intermediate-gate reference and multiple model outputs. This is a deterministic runtime fixture, not a claim that this particular checked-in model was produced by the trainer. The packaging utility accepts the exact DCM1 bytes emitted by the Python training/export pipeline.
+The two-gate model computes output 0 = A AND B and output 1 = A XOR B. The KOS build generates a C header directly from the DCM1 file; the CI SH-4 job replaces that file with the exact model emitted by Python training before compilation, so the model bytes embedded in that target ELF are the packaged training artifact. It exercises an intermediate-gate reference and multiple model outputs. This is a deterministic runtime fixture, not a claim that this particular checked-in model was produced by the trainer. The packaging utility accepts the exact DCM1 bytes emitted by the Python training/export pipeline.
 
 ## Build
 
