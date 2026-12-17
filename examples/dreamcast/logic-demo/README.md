@@ -22,6 +22,7 @@ Expected output is `logic-demo.elf`. This compiles for SH-4 only when `kos-cc` a
 
 - DCM1 SHA-256: `439e8834b78cb42ad299e70b9b6488becc052016b7ed9255db8b345dc50c2ac0`.
 - Model: 3 primary inputs, 2 LUT3 gates, 2 outputs, 66 serialized bytes.
+- Configurable compile-time bounds: `DEMO_MAX_GATES` (default 256), `DEMO_MAX_INPUTS` (3), `DEMO_MAX_OUTPUTS` (32), `DEMO_MAX_WORKSPACE` (256 bytes), and `DEMO_MAX_MODEL_BYTES` (4096). Workspace must be at least the gate capacity.
 - Gate record storage: `256 * sizeof(dc_logic_gate)`; compiler padding applies.
 - Output storage: `32 * sizeof(uint32_t)` (128 bytes).
 - Scalar workspace: 256 bytes.
