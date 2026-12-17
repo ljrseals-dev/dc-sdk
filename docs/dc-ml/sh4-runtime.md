@@ -15,7 +15,7 @@ export KOS_BASE="$PWD/kos"
 make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE"
 ```
 
-Capture `sh-elf-gcc --version`, `kos-cc --version`, KOS gitlink SHA, compiler flags, ELF/map file, and binary section sizes. Never silently fall back to host GCC.
+The pinned KallistiOS gitlink (`b98aac9e9c4feccf896642d0986ff2d0e9e3d13a`) defaults to the `dc-chain` stable profile: SH GCC 13.2.0, SH binutils 2.43, and Newlib 4.3.0. The target workflow enforces GCC 13.2.0, records executable SHA-256 hashes and target triplet, and captures compiler flags, ELF/map, section sizes and compiler-generated `.su` stack reports. The local environment did not contain these tools, so availability is NOT RUN. Never silently fall back to host GCC.
 
 ## Acceptance levels
 
