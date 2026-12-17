@@ -18,6 +18,12 @@ class NativeCParityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="dcml10-parity-") as temporary:
             temp = Path(temporary)
             executable = temp / "logic_parity"
+            compiler = subprocess.run(
+                ["cc", "--version"], cwd=ROOT, text=True, capture_output=True
+            )
+            self.assertEqual(compiler.returncode, 0, compiler.stdout + compiler.stderr)
+            compiler_version = compiler.stdout.splitlines()[0] if compiler.stdout else compiler.stderr.splitlines()[0]
+            print("DC-ML-10-R3 C compiler:", compiler_version)
             compile_command = [
                 "cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
                 "-pedantic", "-I", str(ROOT / "include"),
