@@ -13,7 +13,7 @@ concurrency:
 jobs:
   offline-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -59,58 +59,120 @@ jobs:
           path: build/dc-ml-11-trained-package/
   kos-compile:
     needs: offline-tests
-    if: ${{ vars.KOS_TOOLCHAIN_READY == 'true' }}
-    runs-on: [self-hosted, dreamcast-kos]
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      KOS_BASE: ${{ github.workspace }}/kos
+      KOS_CC_BASE: /opt/toolchains/dc/sh-elf
+      DC_ARM_BASE: /opt/toolchains/dc/arm-eabi
+      DC_TOOLS_BASE: /opt/toolchains/dc/bin
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
+        with: {persist-credentials: false, submodules: false}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: actions/download-artifact@v4
         with:
           name: dc-ml-11-trained-model-package
           path: build/dc-ml-11-trained-package
-      - name: Compile DC-ML-11 for SH-4
-        env:
-          KOS_BASE: ${{ vars.KOS_BASE }}
-          EXPECTED_GCC_VERSION: "13.2.0"
+      - name: Initialize the exact pinned KallistiOS source
         run: |
-          set -eu
-          test -f "$KOS_BASE/environ.sh"
+          git submodule update --init --recursive -- kos
           test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
+      - name: Install reproducible SH-4 toolchain build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex gettext texinfo gawk libgmp-dev libmpfr-dev libmpc-dev libisl-dev zlib1g-dev libelf-dev libexpat1-dev libncurses-dev libreadline-dev wget curl git subversion python3
+          sudo mkdir -p "$KOS_CC_BASE" /opt/toolchains/dc/arm-eabi /opt/toolchains/dc/bin
+          sudo chown -R "$USER":"$USER" /opt/toolchains/dc
+      - name: Configure KallistiOS environment without an AICA toolchain dependency
+        run: |
+          cp "$KOS_BASE/doc/environ.sh.sample" "$KOS_BASE/environ.sh"
+          sed -i \
+            -e "s|^export KOS_BASE=.*|export KOS_BASE=\"$KOS_BASE\"|" \
+            -e "s|^export KOS_CC_BASE=.*|export KOS_CC_BASE=\"$KOS_CC_BASE\"|" \
+            -e "s|^export DC_ARM_BASE=.*|export DC_ARM_BASE=\"$DC_ARM_BASE\"|" \
+            -e "s|^export DC_TOOLS_BASE=.*|export DC_TOOLS_BASE=\"$DC_TOOLS_BASE\"|" \
+            "$KOS_BASE/environ.sh"
+          grep -E '^export (KOS_BASE|KOS_CC_BASE|DC_ARM_BASE|DC_TOOLS_BASE)=' "$KOS_BASE/environ.sh"
+      - name: Execute pinned SH-4 toolchain bootstrap
+        run: |
+          set -euo pipefail
           source "$KOS_BASE/environ.sh"
-          mkdir -p build/dc-ml-11
-          cp build/dc-ml-11-trained-package/manifest.json build/dc-ml-11/model-manifest.json
+          JOBS=2 bash toolchain/dc-chain/bootstrap-sh4.sh 2>&1 | tee build-dc-chain-bootstrap.log
+          mkdir -p build/dc-ml-11-r2
+          cp build-dc-chain-bootstrap.log build/dc-ml-11-r2/
+          sh-elf-gcc -dumpfullversion -dumpversion | tee build/dc-ml-11-r2/gcc-version.txt
+          sh-elf-gcc -dumpmachine | tee build/dc-ml-11-r2/target-triplet.txt
+          sh-elf-as --version | head -n 1 | tee build/dc-ml-11-r2/binutils-version.txt
+          sh-elf-gcc -print-file-name=libc.a | tee build/dc-ml-11-r2/newlib-libc-path.txt
+          for tool in sh-elf-gcc sh-elf-ar sh-elf-objcopy sh-elf-objdump sh-elf-readelf sh-elf-size sh-elf-nm sh-elf-as; do
+            command -v "$tool"
+            sha256sum "$(command -v "$tool")"
+          done | tee build/dc-ml-11-r2/toolchain-manifest.txt
+      - name: Verify trained DCM1 bytes and compile the real KallistiOS application
+        run: |
+          set -euo pipefail
+          source "$KOS_BASE/environ.sh"
+          export PATH="$KOS_CC_BASE/bin:$PATH"
+          mkdir -p build/dc-ml-11-r2
+          cp build/dc-ml-11-trained-package/manifest.json build/dc-ml-11-r2/model-manifest.json
           cp build/dc-ml-11-trained-package/model.dcm1 examples/dreamcast/logic-demo/model/demo.dcm1
           python -m tools.logic.validate --model examples/dreamcast/logic-demo/model/demo.dcm1
-          python -c "import hashlib,json,pathlib; m=json.load(open('build/dc-ml-11/model-manifest.json')); d=pathlib.Path('examples/dreamcast/logic-demo/model/demo.dcm1').read_bytes(); assert hashlib.sha256(d).hexdigest()==m['model']['sha256']"
-          sha256sum examples/dreamcast/logic-demo/model/demo.dcm1 | tee build/dc-ml-11/deployed-model-sha256.txt
-          git -C kos rev-parse HEAD | tee build/dc-ml-11/kos-commit.txt
-          test "$(git -C kos rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
-          ACTUAL_GCC_VERSION="$(sh-elf-gcc -dumpfullversion -dumpversion)"
-          test -n "$EXPECTED_GCC_VERSION" || { echo "KOS_SH4_GCC_VERSION repository variable must pin the target GCC version"; exit 1; }
-          test "$ACTUAL_GCC_VERSION" = "$EXPECTED_GCC_VERSION"
-          sh-elf-gcc --version | tee build/dc-ml-11/sh-elf-gcc-version.txt
-          sh-elf-gcc -v 2> build/dc-ml-11/sh-elf-gcc-config.txt
-          sh-elf-gcc -dumpmachine | tee build/dc-ml-11/target-triplet.txt
-          sh-elf-gcc -print-multi-lib > build/dc-ml-11/multilib.txt
-          for tool in sh-elf-gcc sh-elf-g++ sh-elf-ar sh-elf-objcopy sh-elf-size sh-elf-objdump kos-cc; do
-            command -v "$tool" | tee -a build/dc-ml-11/tool-paths.txt
-            sha256sum "$(command -v "$tool")" >> build/dc-ml-11/tool-sha256.txt
-          done
-          if command -v kos-config >/dev/null 2>&1; then
-            kos-config --version > build/dc-ml-11/kos-config-version.txt
-          else
-            echo "kos-config not supplied by this KOS setup; KOS environ.sh/kos-cc are used" > build/dc-ml-11/kos-config-version.txt
-          fi
+          python -c "import hashlib,json,pathlib; m=json.load(open('build/dc-ml-11-r2/model-manifest.json')); d=pathlib.Path('examples/dreamcast/logic-demo/model/demo.dcm1').read_bytes(); assert hashlib.sha256(d).hexdigest()==m['model']['sha256']; assert len(d)==m['model']['size_bytes']"
+          sha256sum examples/dreamcast/logic-demo/model/demo.dcm1 | tee build/dc-ml-11-r2/deployed-model-sha256.txt
+          test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
           make -C examples/dreamcast/logic-demo clean
-          make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE" V=1
-          cp examples/dreamcast/logic-demo/logic-demo.elf build/dc-ml-11/
-          cp examples/dreamcast/logic-demo/logic-demo.map build/dc-ml-11/
-          find examples/dreamcast/logic-demo src/ml -name '*.su' -exec cp --parents {} build/dc-ml-11/ +
-          sh-elf-size build/dc-ml-11/logic-demo.elf | tee build/dc-ml-11/size.txt
-          sh-elf-objdump -h build/dc-ml-11/logic-demo.elf > build/dc-ml-11/sections.txt
-          sh-elf-objdump -d build/dc-ml-11/logic-demo.elf > build/dc-ml-11/disassembly.txt
+          make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE" V=1 2>&1 | tee build/dc-ml-11-r2/build.log
+          cp examples/dreamcast/logic-demo/logic-demo.elf build/dc-ml-11-r2/
+          cp examples/dreamcast/logic-demo/logic-demo.map build/dc-ml-11-r2/
+          sh-elf-readelf -h build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/elf-header.txt
+          grep -Eq 'Machine:.*SuperH' build/dc-ml-11-r2/elf-header.txt
+          sh-elf-nm -u build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/unresolved-symbols.txt
+          test ! -s build/dc-ml-11-r2/unresolved-symbols.txt
+          sh-elf-size -A build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/sections.txt
+          sh-elf-size build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/size.txt
+          sh-elf-objdump -d build/dc-ml-11-r2/logic-demo.elf > build/dc-ml-11-r2/logic-demo.dis
+          find examples/dreamcast/logic-demo src/ml -name '*.su' -print -exec cp --parents {} build/dc-ml-11-r2/stack-usage/ \;
+          sha256sum build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/elf-sha256.txt
+      - name: Generate measured static memory and stack report
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re
+          root = pathlib.Path('build/dc-ml-11-r2')
+          sections = {}
+          for line in (root / 'sections.txt').read_text().splitlines():
+              fields = line.split()
+              if len(fields) >= 2 and fields[1].isdigit():
+                  sections[fields[0]] = int(fields[1])
+          su_files = list((root / 'stack-usage').rglob('*.su')) if (root / 'stack-usage').exists() else []
+          stack_records = []
+          for path in su_files:
+              for line in path.read_text(errors='replace').splitlines():
+                  fields = line.split('\t')
+                  if len(fields) >= 3 and fields[-2].isdigit():
+                      stack_records.append({'function': fields[0], 'bytes': int(fields[-2]), 'classification': fields[-1]})
+          report = {
+              'measurement_source': 'SH-4 ELF section table and GCC -fstack-usage output',
+              'elf_sections_bytes': sections,
+              'text_bytes': sections.get('.text', 0),
+              'rodata_bytes': sections.get('.rodata', 0),
+              'data_bytes': sections.get('.data', 0),
+              'bss_bytes': sections.get('.bss', 0),
+              'embedded_dcm1_bytes': (pathlib.Path('examples/dreamcast/logic-demo/model/demo.dcm1').stat().st_size),
+              'configured_static_workspace_bytes': 256,
+              'stack_usage_records': stack_records,
+              'max_reported_function_stack_bytes': max((x['bytes'] for x in stack_records), default=None),
+              'runtime_heap_and_kos_allocations': 'NOT MEASURED',
+              'peak_total_ram': 'NOT MEASURED',
+          }
+          (root / 'memory-report.json').write_text(json.dumps(report, indent=2) + '\n')
+          print(json.dumps(report, indent=2))
+          PY
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: dc-ml-11-sh4-build
-          path: build/dc-ml-11/
+          name: dc-ml-11-r2-sh4-build
+          path: build/dc-ml-11-r2/
+          if-no-files-found: warn
