@@ -1,5 +1,27 @@
-import argparse,json
+import argparse
+import json
+
 from .export import decode
+
+
 def main():
- p=argparse.ArgumentParser(description="Inspect DCM1 LUT3 model");p.add_argument("model");m=decode(open(p.parse_args().model,"rb").read());print(json.dumps({"inputs":m.input_count,"gates":[{"truth_table":g.truth_table,"inputs":g.inputs} for g in m.gates],"outputs":m.outputs},indent=2))
-if __name__=="__main__":main()
+    parser = argparse.ArgumentParser(description="Inspect DCM1 LUT3 model")
+    parser.add_argument("model_path", nargs="?")
+    parser.add_argument("--model", dest="model_option")
+    args = parser.parse_args()
+    path = args.model_option or args.model_path
+    if not path:
+        parser.error("provide MODEL or --model MODEL")
+    model = decode(open(path, "rb").read())
+    print(json.dumps({
+        "inputs": model.input_count,
+        "gates": [
+            {"truth_table": gate.truth_table, "inputs": gate.inputs}
+            for gate in model.gates
+        ],
+        "outputs": model.outputs,
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()

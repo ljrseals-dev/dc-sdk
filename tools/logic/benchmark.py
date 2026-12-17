@@ -1,9 +1,31 @@
-import argparse,time
+import argparse
+import time
+
 from .export import decode
+
+
 def main():
- p=argparse.ArgumentParser(description="Host Python inference benchmark only");p.add_argument("model");p.add_argument("--iterations",type=int,default=100000);a=p.parse_args()
- if a.iterations<1:p.error("iterations must be positive")
- m=decode(open(a.model,"rb").read());x=[0]*m.input_count;t=time.perf_counter()
- for _ in range(a.iterations):m.evaluate(x)
- dt=time.perf_counter()-t;print(f"host_python_inferences={a.iterations} seconds={dt:.6f} per_second={a.iterations/dt:.1f}")
-if __name__=="__main__":main()
+    parser = argparse.ArgumentParser(description="Host Python inference benchmark only")
+    parser.add_argument("model_path", nargs="?")
+    parser.add_argument("--model", dest="model_option")
+    parser.add_argument("--iterations", type=int, default=100000)
+    args = parser.parse_args()
+    path = args.model_option or args.model_path
+    if not path:
+        parser.error("provide MODEL or --model MODEL")
+    if args.iterations < 1:
+        parser.error("iterations must be positive")
+    model = decode(open(path, "rb").read())
+    inputs = [0] * model.input_count
+    started = time.perf_counter()
+    for _ in range(args.iterations):
+        model.evaluate(inputs)
+    duration = time.perf_counter() - started
+    print(
+        f"host_python_inferences={args.iterations} seconds={duration:.6f} "
+        f"per_second={args.iterations / duration:.1f}"
+    )
+
+
+if __name__ == "__main__":
+    main()

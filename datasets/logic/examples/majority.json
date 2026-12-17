@@ -87,5 +87,16 @@
         1
       ]
     }
-  ]
+  ],
+  "provenance": {
+    "kind": "synthetic",
+    "generator": "DC-ML-10-R3 deterministic exhaustive truth-table enumerator",
+    "external_source": null
+  },
+  "validation": {
+    "method": "exhaustive truth-table enumeration from the documented Boolean formula",
+    "exhaustive": true,
+    "unique_input_vectors": true,
+    "sample_count": 8
+  }
 }
