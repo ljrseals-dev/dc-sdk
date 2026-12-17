@@ -7,7 +7,7 @@ DEMO_MAX_WORKSPACE ?= 256
 DEMO_MAX_MODEL_BYTES ?= 4096
 OBJS = main.o ../../../src/ml/logic.o ../../../src/ml/logic_model.o ../../../src/ml/logic_dcm1.o
 CPPFLAGS += -I../../../include -DDEMO_MAX_GATES=$(DEMO_MAX_GATES) -DDEMO_MAX_INPUTS=$(DEMO_MAX_INPUTS) -DDEMO_MAX_OUTPUTS=$(DEMO_MAX_OUTPUTS) -DDEMO_MAX_WORKSPACE=$(DEMO_MAX_WORKSPACE) -DDEMO_MAX_MODEL_BYTES=$(DEMO_MAX_MODEL_BYTES)
-CFLAGS += -fstack-usage
+CFLAGS += -std=c11 -fstack-usage
 include $(KOS_BASE)/Makefile.rules
 
 .PHONY: all clean
