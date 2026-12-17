@@ -3,7 +3,7 @@ on:
   push:
     paths: [".github/workflows/dreamcast-deploy.yml",".gitmodules","SUBMODULES.lock","kos","setup.sh","scripts/**","deploy/**","test-runner/**","toolchain/dcload/**","toolchain/dc-chain/**","examples/hardware-smoke/**","examples/dreamcast/logic-demo/**","docs/DREAMCAST-HARDWARE-TEST.md","docs/dc-ml/**","Makefile","README.md"]
   pull_request:
-    paths: [".github/workflows/dreamcast-deploy.yml","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","examples/dreamcast/logic-demo/**","docs/DREAMCAST-HARDWARE-TEST.md","docs/dc-ml/**","Makefile"]
+    paths: [".github/workflows/dreamcast-deploy.yml","toolchain/dc-chain/**","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","examples/dreamcast/logic-demo/**","docs/DREAMCAST-HARDWARE-TEST.md","docs/dc-ml/**","Makefile"]
   workflow_dispatch:
 permissions:
   contents: read
