@@ -1,33 +1,71 @@
+import math
 import random
+
 from .model import Gate, LogicModel
 
 
 def _metrics(model, rows):
     if not rows:
-        return {"loss": 0.0, "accuracy": 1.0}
+        raise ValueError("metrics require a non-empty partition")
     wrong_bits = 0
     exact = 0
     total_bits = len(rows) * len(model.outputs)
-    for x, y in rows:
-        prediction = model.evaluate(x)
-        wrong_bits += sum(int(a != b) for a, b in zip(prediction, y))
-        exact += int(tuple(prediction) == tuple(y))
+    for inputs, expected in rows:
+        prediction = model.evaluate(inputs)
+        wrong_bits += sum(int(a != b) for a, b in zip(prediction, expected))
+        exact += int(tuple(prediction) == tuple(expected))
+    bit_error = wrong_bits / total_bits
+    vector_accuracy = exact / len(rows)
     return {
-        "loss": wrong_bits / total_bits,
-        "accuracy": exact / len(rows),
+        "loss": bit_error,
+        "per_bit_error_rate": bit_error,
+        "accuracy": vector_accuracy,
+        "exact_vector_accuracy": vector_accuracy,
+        "samples": len(rows),
+        "wrong_bits": wrong_bits,
+        "total_bits": total_bits,
     }
 
 
-def fit(dataset, seed=42, validation_fraction=0.0, epochs=100,
-        batch_size=32, hidden_gates=0, patience=15):
-    """Train a fixed-topology LUT3 DAG with seeded mini-batch coordinate descent.
+def _partition(samples, seed, validation_fraction, holdout_fraction):
+    if not 0.0 < validation_fraction < 1.0:
+        raise ValueError("validation_fraction must be between 0 and 1")
+    if not 0.0 < holdout_fraction < 1.0:
+        raise ValueError("holdout_fraction must be between 0 and 1")
+    if validation_fraction + holdout_fraction >= 1.0:
+        raise ValueError("validation and holdout fractions must sum to less than 1")
+    if len(samples) < 3:
+        raise ValueError("at least three samples are required for disjoint train/validation/holdout partitions")
+    order = list(range(len(samples)))
+    random.Random(seed).shuffle(order)
+    n_holdout = max(1, int(round(len(samples) * holdout_fraction)))
+    n_validation = max(1, int(round(len(samples) * validation_fraction)))
+    if n_holdout + n_validation >= len(samples):
+        raise ValueError("dataset is too small for the requested disjoint partitions")
+    holdout_ids = set(order[:n_holdout])
+    validation_ids = set(order[n_holdout:n_holdout + n_validation])
+    train_ids = set(order[n_holdout + n_validation:])
+    if (train_ids & validation_ids) or (train_ids & holdout_ids) or (validation_ids & holdout_ids):
+        raise AssertionError("internal partition overlap")
+    return (
+        [samples[i] for i in sorted(train_ids)],
+        [samples[i] for i in sorted(validation_ids)],
+        [samples[i] for i in sorted(holdout_ids)],
+    )
 
-    Each batch performs real parameter updates: each of the eight truth-table
-    bits of each gate is tested in both states against that batch. Gate input
-    references form a topological DAG; hidden gates can feed later gates and
-    multiple outputs can share them. The topology is seeded and bounded; this
-    optimizer does not claim a globally optimal topology search.
+
+def fit(dataset, seed=42, validation_fraction=0.2, holdout_fraction=0.2,
+        epochs=100, batch_size=32, hidden_gates=0, patience=15):
+    """Fit a fixed-topology LUT3 DAG using mini-batch coordinate descent.
+
+    Every batch evaluates both values of each truth-table bit against every
+    sample in that batch. Validation selects/restores the checkpoint and drives
+    early stopping. Holdout samples are not accessed until optimization and
+    checkpoint restoration are complete. This is a local, discrete optimizer;
+    it is neither gradient descent nor a global topology search.
     """
+    if type(seed) is not int:
+        raise ValueError("seed must be an integer")
     if type(epochs) is not int or epochs < 1:
         raise ValueError("epochs must be a positive integer")
     if type(batch_size) is not int or batch_size < 1:
@@ -37,35 +75,25 @@ def fit(dataset, seed=42, validation_fraction=0.0, epochs=100,
     if type(patience) is not int or patience < 1:
         raise ValueError("patience must be a positive integer")
 
-    rng = random.Random(seed)
     samples = list(dataset["samples"])
     if not samples:
         raise ValueError("training dataset is empty")
-    order = list(range(len(samples)))
-    rng.shuffle(order)
-    n_validation = 0
-    if len(samples) > 1 and validation_fraction:
-        n_validation = max(1, min(len(samples) - 1,
-                                  round(len(samples) * validation_fraction)))
-    validation_ids = set(order[:n_validation])
-    train_rows = [row for i, row in enumerate(samples) if i not in validation_ids]
-    validation_rows = [row for i, row in enumerate(samples) if i in validation_ids]
-    if not validation_rows:
-        validation_rows = train_rows
-
+    train_rows, validation_rows, holdout_rows = _partition(
+        samples, seed, validation_fraction, holdout_fraction
+    )
+    rng = random.Random(seed ^ 0xDC01)
     input_count = dataset["input_width"]
     output_count = dataset["output_width"]
-    gate_count = hidden_gates + output_count
     gates = []
-    for i in range(gate_count):
+    for i in range(hidden_gates + output_count):
         limit = input_count + i
-        # The output stage sees the complete primary-input tuple as one
-        # candidate, while hidden gates use seeded references to earlier nodes.
-        if i >= hidden_gates and hidden_gates and input_count >= 2:
-            # Output gates consume a shared hidden node and primary inputs.
-            refs = (0, 1, input_count)
-        elif i >= hidden_gates and input_count >= 3:
-            refs = (0, 1, 2)
+        if i >= hidden_gates:
+            if input_count >= 3:
+                refs = (0, 1, 2) if not hidden_gates else (0, 1, input_count)
+            elif input_count == 2:
+                refs = (0, 1, 0) if not hidden_gates else (0, 1, input_count)
+            else:
+                refs = (0, 0, 0) if not hidden_gates else (0, 0, input_count)
         else:
             refs = tuple(rng.randrange(limit) for _ in range(3))
         gates.append(Gate(rng.randrange(256), refs))
@@ -73,31 +101,41 @@ def fit(dataset, seed=42, validation_fraction=0.0, epochs=100,
     model = LogicModel(input_count, gates, outputs)
     model.validate()
 
-    best_tables = [g.truth_table for g in gates]
-    best_loss = _metrics(model, validation_rows)["loss"]
+    best_checkpoint = tuple(g.truth_table for g in model.gates)
+    best_validation_loss = math.inf
     best_epoch = 0
     stale_epochs = 0
     history = []
+    rng = random.Random(seed)
 
     for epoch in range(1, epochs + 1):
         shuffled = list(train_rows)
         rng.shuffle(shuffled)
-        batches = 0
+        batch_count = 0
+        samples_processed = 0
         for offset in range(0, len(shuffled), batch_size):
             batch = shuffled[offset:offset + batch_size]
-            batches += 1
-            for gate_index, gate in enumerate(model.gates):
+            if not batch:
+                continue
+            batch_count += 1
+            samples_processed += len(batch)
+            for gate_index in range(len(model.gates)):
+                gate = model.gates[gate_index]
                 current = gate.truth_table
-                best_local = current
-                best_batch_loss = _metrics(model, batch)["loss"]
+                baseline = _metrics(model, batch)["loss"]
+                selected = current
+                selected_loss = baseline
                 for bit in range(8):
                     candidate = current ^ (1 << bit)
                     model.gates[gate_index] = Gate(candidate, gate.inputs)
-                    score = _metrics(model, batch)["loss"]
-                    if (score, candidate) < (best_batch_loss, best_local):
-                        best_batch_loss, best_local = score, candidate
-                model.gates[gate_index] = Gate(best_local, gate.inputs)
+                    candidate_loss = _metrics(model, batch)["loss"]
+                    if candidate_loss < selected_loss:
+                        selected = candidate
+                        selected_loss = candidate_loss
+                model.gates[gate_index] = Gate(selected, gate.inputs)
 
+        if samples_processed != len(train_rows):
+            raise AssertionError("epoch did not process every training sample")
         train_metrics = _metrics(model, train_rows)
         validation_metrics = _metrics(model, validation_rows)
         history.append({
@@ -105,13 +143,14 @@ def fit(dataset, seed=42, validation_fraction=0.0, epochs=100,
             "train": train_metrics,
             "validation": validation_metrics,
             "gates": len(model.gates),
-            "parameters": len(model.gates) * 11,
-            "batches": batches,
+            "parameters": len(model.gates) * 8,
+            "batches": batch_count,
+            "samples_processed": samples_processed,
         })
         score = validation_metrics["loss"]
-        if score < best_loss:
-            best_loss = score
-            best_tables = [g.truth_table for g in model.gates]
+        if score < best_validation_loss:
+            best_validation_loss = score
+            best_checkpoint = tuple(g.truth_table for g in model.gates)
             best_epoch = epoch
             stale_epochs = 0
         else:
@@ -121,7 +160,24 @@ def fit(dataset, seed=42, validation_fraction=0.0, epochs=100,
 
     model.gates = [
         Gate(table, gate.inputs)
-        for table, gate in zip(best_tables, model.gates)
+        for table, gate in zip(best_checkpoint, model.gates)
     ]
     model.validate()
+    final_train = _metrics(model, train_rows)
+    final_validation = _metrics(model, validation_rows)
+    # Holdout is deliberately evaluated only after the selected checkpoint is restored.
+    final_holdout = _metrics(model, holdout_rows)
+    history[-1]["final"] = {
+        "train": final_train,
+        "validation": final_validation,
+        "holdout": final_holdout,
+        "best_epoch": best_epoch,
+        "best_validation_loss": best_validation_loss,
+        "checkpoint_restored": True,
+        "partition_sizes": {
+            "train": len(train_rows),
+            "validation": len(validation_rows),
+            "holdout": len(holdout_rows),
+        },
+    }
     return model, history
