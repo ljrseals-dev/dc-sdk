@@ -26,7 +26,7 @@ test "$(git -C kos rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
 
 The root repository still has missing gitlinks for `engine`, `docs/game-engine-docs`, and `docs/dreamcast-docs`. Those unrelated entries are intentionally unchanged. Consequently the all-submodule `./setup.sh` workflow and full `SUBMODULES.lock` validation remain blocked until those separate gitlinks are repaired. For this milestone, use the KOS-only initialization above or provide a separately configured KOS checkout through `KOS_BASE`.
 
-To configure a local KOS checkout when no `environ.sh` exists, copy `kos/doc/environ.sh.sample` to `kos/environ.sh` and edit at least `KOS_BASE`, `KOS_CC_BASE`, and `DC_ARM_BASE` to match the installed KOS tree and toolchains. The SH-4 toolchain must be installed separately; see the [official KallistiOS toolchain builder instructions](https://github.com/KallistiOS/KallistiOS/blob/master/utils/kos-chain/README.md).
+To configure a local KOS checkout when no `environ.sh` exists, copy `kos/doc/environ.sh.sample` to `kos/environ.sh` and edit at least `KOS_BASE`, `KOS_CC_BASE`, and `DC_ARM_BASE` to match the installed KOS tree and toolchains. The SH-4 toolchain must be installed separately; see the [pinned KallistiOS dc-chain builder instructions](https://github.com/KallistiOS/KallistiOS/blob/b98aac9e9c4feccf896642d0986ff2d0e9e3d13a/utils/dc-chain/README.md). The default stable profile pins SH GCC 13.2.0, binutils 2.43 and Newlib 4.3.0.
 
 ## Build the host clients and console loaders
 
