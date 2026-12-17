@@ -66,16 +66,35 @@ jobs:
       - name: Compile DC-ML-11 for SH-4
         env:
           KOS_BASE: ${{ vars.KOS_BASE }}
+          EXPECTED_GCC_VERSION: ${{ vars.KOS_SH4_GCC_VERSION }}
         run: |
+          set -eu
           test -f "$KOS_BASE/environ.sh"
           source "$KOS_BASE/environ.sh"
           mkdir -p build/dc-ml-11
           git -C kos rev-parse HEAD | tee build/dc-ml-11/kos-commit.txt
+          test "$(git -C kos rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
+          ACTUAL_GCC_VERSION="$(sh-elf-gcc -dumpfullversion -dumpversion)"
+          test -n "$EXPECTED_GCC_VERSION" || { echo "KOS_SH4_GCC_VERSION repository variable must pin the target GCC version"; exit 1; }
+          test "$ACTUAL_GCC_VERSION" = "$EXPECTED_GCC_VERSION"
           sh-elf-gcc --version | tee build/dc-ml-11/sh-elf-gcc-version.txt
           sh-elf-gcc -v 2> build/dc-ml-11/sh-elf-gcc-config.txt
+          sh-elf-gcc -dumpmachine | tee build/dc-ml-11/target-triplet.txt
+          sh-elf-gcc -print-multi-lib > build/dc-ml-11/multilib.txt
+          for tool in sh-elf-gcc sh-elf-g++ sh-elf-ar sh-elf-objcopy sh-elf-size sh-elf-objdump kos-cc; do
+            command -v "$tool" | tee -a build/dc-ml-11/tool-paths.txt
+            sha256sum "$(command -v "$tool")" >> build/dc-ml-11/tool-sha256.txt
+          done
+          if command -v kos-config >/dev/null 2>&1; then
+            kos-config --version > build/dc-ml-11/kos-config-version.txt
+          else
+            echo "kos-config not supplied by this KOS setup; KOS environ.sh/kos-cc are used" > build/dc-ml-11/kos-config-version.txt
+          fi
           make -C examples/dreamcast/logic-demo clean
           make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE" V=1
           cp examples/dreamcast/logic-demo/logic-demo.elf build/dc-ml-11/
+          cp examples/dreamcast/logic-demo/logic-demo.map build/dc-ml-11/
+          find examples/dreamcast/logic-demo ../../../src/ml -name '*.su' -exec cp --parents {} build/dc-ml-11/ ;
           sh-elf-size build/dc-ml-11/logic-demo.elf | tee build/dc-ml-11/size.txt
           sh-elf-objdump -h build/dc-ml-11/logic-demo.elf > build/dc-ml-11/sections.txt
       - uses: actions/upload-artifact@v4
