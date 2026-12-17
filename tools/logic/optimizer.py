@@ -61,7 +61,10 @@ def fit(dataset, seed=42, validation_fraction=.25, epochs=100,
         limit = input_count + i
         # The output stage sees the complete primary-input tuple as one
         # candidate, while hidden gates use seeded references to earlier nodes.
-        if i >= hidden_gates and input_count >= 3:
+        if i >= hidden_gates and hidden_gates and input_count >= 2:
+            # Output gates consume a shared hidden node and primary inputs.
+            refs = (0, 1, input_count)
+        elif i >= hidden_gates and input_count >= 3:
             refs = (0, 1, 2)
         else:
             refs = tuple(rng.randrange(limit) for _ in range(3))
