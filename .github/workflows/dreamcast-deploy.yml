@@ -43,6 +43,7 @@ jobs:
         run: |
           python -m tools.logic.validate --model examples/dreamcast/logic-demo/model/demo.dcm1
           python -m tools.logic.package examples/dreamcast/logic-demo/model/demo.dcm1 --output build/dc-ml-11-package
+          python -m tools.logic.embed examples/dreamcast/logic-demo/model/demo.dcm1 --output build/dc-ml-11-embed.h
           cmp examples/dreamcast/logic-demo/model/demo.dcm1 build/dc-ml-11-package/model.dcm1
           python -c "import json; m=json.load(open('build/dc-ml-11-package/manifest.json')); assert m['model']['sha256']=='5042f12cf774f81aa1a1c8918ec2056b51b5c3d739cf875b188841e3e490dd92'"
       - name: Train and package a multi-output deployment model
@@ -75,6 +76,7 @@ jobs:
         run: |
           set -eu
           test -f "$KOS_BASE/environ.sh"
+          test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
           source "$KOS_BASE/environ.sh"
           mkdir -p build/dc-ml-11
           cp build/dc-ml-11-trained-package/manifest.json build/dc-ml-11/model-manifest.json
