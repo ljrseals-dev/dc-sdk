@@ -41,5 +41,6 @@ int main(void){
  assert(pout[0]==dc_logic_eval3x32(0x96u,pin[0],pin[1],pout[1]));
  {const dc_logic_gate badg={0u,0u,1u,5u};dc_logic_model bad={3u,1u,1u,&badg,outputs};assert(dc_logic_model_validate(&bad)==DC_LOGIC_INVALID_TOPOLOGY);}
  {const uint32_t badout=99u;dc_logic_model bad={3u,0u,1u,0,&badout};assert(dc_logic_model_validate(&bad)==DC_LOGIC_INVALID_TOPOLOGY);}
- test_batch_boundaries();\n puts("DC-ML logic model tests passed (topology; scalar; packed; workspace; batch boundaries)");return 0;
+ test_batch_boundaries();
+ puts("DC-ML logic model tests passed (topology; scalar; packed; workspace; batch boundaries)");return 0;
 }
