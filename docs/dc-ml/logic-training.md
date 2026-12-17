@@ -16,3 +16,20 @@ The optimizer is a local discrete search over LUT3 truth-table bits. It is not g
 The CLI creates disjoint training, validation, and final holdout partitions. The default CLI fractions are 12.5% validation and 12.5% holdout, leaving the remaining samples for training. The JSON sidecar reports requested/executed epochs, batch size, seed, optimizer, dataset/model SHA-256, topology, training/validation/holdout metrics, duration, Python version, and checkpoint information.
 
 DCM1 v1 supports 1..3 primary inputs. Host Python tests, host C11 tests, Python/C parity, SH-4 compilation, emulator execution, and physical Dreamcast execution are separate verification claims and must be reported independently.
+
+## DC-ML-11 deployment training fixture
+
+The deployment CI trains a deterministic two-output model from `datasets/logic/examples/and_xor_multi.json`:
+
+```sh
+python tools/logic/train.py \
+  --dataset datasets/logic/examples/and_xor_multi.json \
+  --epochs 100 --batch-size 32 --seed 42 --hidden-gates 0 \
+  --output build/dc-ml-11-trained.dcm1
+python -m tools.logic.validate --model build/dc-ml-11-trained.dcm1
+python -m tools.logic.package build/dc-ml-11-trained.dcm1 \
+  --dataset datasets/logic/examples/and_xor_multi.json \
+  --output build/dc-ml-11-trained-package
+```
+
+The CI acceptance step requires two output gates and 100% training, validation, and holdout vector accuracy before uploading the package. It verifies that the package model SHA-256 matches the trainer sidecar and that the package bytes are identical to the trainer's DCM1 output. The KOS target job downloads that artifact, verifies its hash, replaces the demo fixture, generates the C byte-array header, and compiles those exact bytes into the SH-4 executable. No retraining or model rewrite occurs in the C application.
