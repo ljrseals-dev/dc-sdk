@@ -97,6 +97,7 @@ jobs:
           find examples/dreamcast/logic-demo src/ml -name '*.su' -exec cp --parents {} build/dc-ml-11/ +
           sh-elf-size build/dc-ml-11/logic-demo.elf | tee build/dc-ml-11/size.txt
           sh-elf-objdump -h build/dc-ml-11/logic-demo.elf > build/dc-ml-11/sections.txt
+          sh-elf-objdump -d build/dc-ml-11/logic-demo.elf > build/dc-ml-11/disassembly.txt
       - uses: actions/upload-artifact@v4
         with:
           name: dc-ml-11-sh4-build
