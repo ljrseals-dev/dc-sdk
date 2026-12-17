@@ -5,8 +5,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.logic.dataset import load_dataset
-from tools.logic.optimizer import fit
+from tools.logic.optimizer import fit, _partition
 from tools.logic.export import encode, decode
+from tools.logic.model import Gate, LogicModel
 
 
 class LogicTests(unittest.TestCase):
@@ -67,6 +68,42 @@ class LogicTests(unittest.TestCase):
         self.assertEqual(final["holdout"]["loss"], 0.0)
         for inputs, expected in dataset["samples"]:
             self.assertEqual(model.evaluate(inputs), list(expected))
+
+    def test_holdout_labels_do_not_change_training_or_checkpoint(self):
+        dataset = load_dataset(ROOT / "datasets/logic/examples/xor.json")
+        _, _, holdout = _partition(
+            dataset["samples"], 42, 0.125, 0.125
+        )
+        holdout_rows = set(holdout)
+        changed = dict(dataset)
+        changed["samples"] = [
+            (inputs, tuple(1 - bit for bit in outputs))
+            if (inputs, outputs) in holdout_rows else (inputs, outputs)
+            for inputs, outputs in dataset["samples"]
+        ]
+        original_model, _ = fit(
+            dataset, 42, validation_fraction=0.125, holdout_fraction=0.125
+        )
+        changed_model, _ = fit(
+            changed, 42, validation_fraction=0.125, holdout_fraction=0.125
+        )
+        self.assertEqual(encode(original_model), encode(changed_model))
+
+    def test_multigate_shared_reference_and_multiple_outputs(self):
+        shared_and = Gate(0x88, (0, 1, 0))
+        or_with_shared = sum(
+            (((index & 1) | ((index >> 2) & 1)) << index)
+            for index in range(8)
+        )
+        model = LogicModel(
+            2, [shared_and, Gate(or_with_shared, (0, 1, 2))], [2, 3]
+        )
+        self.assertEqual(model.evaluate((0, 0)), [0, 0])
+        self.assertEqual(model.evaluate((1, 0)), [0, 1])
+        self.assertEqual(model.evaluate((1, 1)), [1, 1])
+        with self.assertRaises(ValueError):
+            LogicModel(2, [Gate(0, (0, 1, 3))], [2]).validate()
+        self.assertEqual(LogicModel(2, [], [0, 1]).evaluate((1, 0)), [1, 0])
 
     def test_invalid_partition_rejected(self):
         dataset = load_dataset(ROOT / "datasets/logic/examples/xor.json")
