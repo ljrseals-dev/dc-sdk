@@ -1,0 +1,58 @@
+{
+  "format": "DC-ML-LOGIC-DATASET-1",
+  "input_width": 2,
+  "output_width": 1,
+  "metadata": {
+    "name": "nand",
+    "description": "Two-input NAND"
+  },
+  "provenance": {
+    "kind": "synthetic",
+    "generator": "DC-ML-10-R3 deterministic exhaustive truth-table enumerator",
+    "external_source": null
+  },
+  "validation": {
+    "method": "exhaustive truth-table enumeration from the documented Boolean formula",
+    "exhaustive": true,
+    "unique_input_vectors": true,
+    "sample_count": 4
+  },
+  "samples": [
+    {
+      "input": [
+        0,
+        0
+      ],
+      "output": [
+        1
+      ]
+    },
+    {
+      "input": [
+        1,
+        0
+      ],
+      "output": [
+        1
+      ]
+    },
+    {
+      "input": [
+        0,
+        1
+      ],
+      "output": [
+        1
+      ]
+    },
+    {
+      "input": [
+        1,
+        1
+      ],
+      "output": [
+        0
+      ]
+    }
+  ]
+}
