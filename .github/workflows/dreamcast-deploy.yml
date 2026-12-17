@@ -1,9 +1,9 @@
 name: Dreamcast deployment and smoke-test checks
 on:
   push:
-    paths: [".github/workflows/dreamcast-deploy.yml",".gitmodules","SUBMODULES.lock","kos","setup.sh","scripts/**","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","docs/DREAMCAST-HARDWARE-TEST.md","Makefile","README.md"]
+    paths: [".github/workflows/dreamcast-deploy.yml",".gitmodules","SUBMODULES.lock","kos","setup.sh","scripts/**","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","examples/dreamcast/logic-demo/**","docs/DREAMCAST-HARDWARE-TEST.md","docs/dc-ml/**","Makefile","README.md"]
   pull_request:
-    paths: [".github/workflows/dreamcast-deploy.yml","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","docs/DREAMCAST-HARDWARE-TEST.md","Makefile"]
+    paths: [".github/workflows/dreamcast-deploy.yml","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","examples/dreamcast/logic-demo/**","docs/DREAMCAST-HARDWARE-TEST.md","docs/dc-ml/**","Makefile"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,11 +34,17 @@ jobs:
           build/dcload/bin/dc-tool-ip -h
           build/dcload/bin/dc-tool-ser -h
       - name: Compile Python sources
-        run: python -m compileall -q deploy test-runner
+        run: python -m compileall -q deploy test-runner tools/logic
       - name: Check shell script syntax
         run: bash -n toolchain/dcload/build-tools.sh toolchain/dcload/build-loaders.sh
       - name: Run offline deployment and manifest tests
         run: make test-deploy
+      - name: Validate and package the checked-in DC-ML-11 model
+        run: |
+          python -m tools.logic.validate --model examples/dreamcast/logic-demo/model/demo.dcm1
+          python -m tools.logic.package examples/dreamcast/logic-demo/model/demo.dcm1 --output build/dc-ml-11-package
+          cmp examples/dreamcast/logic-demo/model/demo.dcm1 build/dc-ml-11-package/model.dcm1
+          python -c "import json; m=json.load(open('build/dc-ml-11-package/manifest.json')); assert m['model']['sha256']=='7924f073ccec7b2496e9d8b3bb6aed71192e7143252dcb3bbcc0187586ce6fd2'"
   kos-compile:
     if: ${{ vars.KOS_TOOLCHAIN_READY == 'true' }}
     runs-on: [self-hosted, dreamcast-kos]
@@ -46,10 +52,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - name: Compile SH-4 smoke ELF
+      - name: Compile DC-ML-11 for SH-4
         env:
           KOS_BASE: ${{ vars.KOS_BASE }}
         run: |
           test -f "$KOS_BASE/environ.sh"
           source "$KOS_BASE/environ.sh"
-          make hardware-smoke KOS_BASE="$KOS_BASE"
+          mkdir -p build/dc-ml-11
+          git -C kos rev-parse HEAD | tee build/dc-ml-11/kos-commit.txt
+          sh-elf-gcc --version | tee build/dc-ml-11/sh-elf-gcc-version.txt
+          sh-elf-gcc -v 2> build/dc-ml-11/sh-elf-gcc-config.txt
+          make -C examples/dreamcast/logic-demo clean
+          make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE" V=1
+          cp examples/dreamcast/logic-demo/logic-demo.elf build/dc-ml-11/
+          sh-elf-size build/dc-ml-11/logic-demo.elf | tee build/dc-ml-11/size.txt
+          sh-elf-objdump -h build/dc-ml-11/logic-demo.elf > build/dc-ml-11/sections.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dc-ml-11-sh4-build
+          path: build/dc-ml-11/
