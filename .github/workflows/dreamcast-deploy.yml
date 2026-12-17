@@ -47,11 +47,11 @@ jobs:
           python -c "import json; m=json.load(open('build/dc-ml-11-package/manifest.json')); assert m['model']['sha256']=='5042f12cf774f81aa1a1c8918ec2056b51b5c3d739cf875b188841e3e490dd92'"
       - name: Train and package a multi-output deployment model
         run: |
-          python tools/logic/train.py --dataset datasets/logic/examples/full_adder.json --epochs 100 --batch-size 32 --seed 42 --hidden-gates 1 --output build/dc-ml-11-trained.dcm1
+          python tools/logic/train.py --dataset datasets/logic/examples/and_xor_multi.json --epochs 100 --batch-size 32 --seed 42 --hidden-gates 0 --output build/dc-ml-11-trained.dcm1
           python -m tools.logic.validate --model build/dc-ml-11-trained.dcm1
-          python -m tools.logic.package build/dc-ml-11-trained.dcm1 --dataset datasets/logic/examples/full_adder.json --output build/dc-ml-11-trained-package
+          python -m tools.logic.package build/dc-ml-11-trained.dcm1 --dataset datasets/logic/examples/and_xor_multi.json --output build/dc-ml-11-trained-package
           cmp build/dc-ml-11-trained.dcm1 build/dc-ml-11-trained-package/model.dcm1
-          python -c "import json; a=json.load(open('build/dc-ml-11-trained.dcm1.manifest.json')); b=json.load(open('build/dc-ml-11-trained-package/manifest.json')); assert a['model_sha256']==b['model']['sha256']; assert a['dataset_sha256']==b['dataset']['sha256']; assert b['deployment_policy']['retrain'] is False"
+          python -c "import json; a=json.load(open('build/dc-ml-11-trained.dcm1.manifest.json')); b=json.load(open('build/dc-ml-11-trained-package/manifest.json')); assert a['model_sha256']==b['model']['sha256']; assert a['dataset_sha256']==b['dataset']['sha256']; assert b['deployment_policy']['retrain'] is False; assert a['topology']['gates']==2 and a['topology']['outputs']==2; assert a['training_metrics']['accuracy']==1.0; assert a['validation_metrics']['accuracy']==1.0; assert a['holdout_metrics']['accuracy']==1.0"
       - uses: actions/upload-artifact@v4
         with:
           name: dc-ml-11-trained-model-package
