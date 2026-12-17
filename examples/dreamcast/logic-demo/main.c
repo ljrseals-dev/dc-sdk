@@ -3,6 +3,9 @@
  * Embedded DCM1 bytes are identical to model/demo.dcm1 (SHA-256 in README).
  */
 #include <kos.h>
+#include <dc/biosfont.h>
+#include <dc/video.h>
+#include <arch/timer.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -29,21 +32,22 @@ static int video_row = 8;
 
 static void report(const char *line) {
     dbgio_printf("%s\n", line);
-    bfont_draw_str(vram_s, 640, 8, video_row, line);
-    video_row += 16;
+    bfont_draw_str(vram_s + (video_row * 640), 640, 1, line);
+    video_row += BFONT_HEIGHT;
 }
 
 int main(int argc, char **argv) {
     uint8_t bad[sizeof(demo_dcm1)];
     uint8_t input[3], result[1];
     char line[96];
-    uint32_t a, b, c, pass = 0u, elapsed, start;
+    uint32_t a, b, c, pass = 0u;
+    uint64_t elapsed, start;
     dc_logic_status status;
     (void)argc;
     (void)argv;
 
     vid_set_mode(DM_640x480, PM_RGB565);
-    vid_clear(0);
+    vid_clear(0, 0, 0);
     (void)dbgio_dev_select("fs_dcload");
     report("DC-ML-11 / SH-4 LUT3 runtime");
     report("Loading embedded DCM1 v1 model...");
@@ -90,7 +94,7 @@ int main(int argc, char **argv) {
         }
     }
 
-    start = timer_ms_gettime();
+    start = timer_ms_gettime64();
     for (a = 0u; a < BENCH_ITERATIONS; ++a) {
         for (b = 0u; b < 8u; ++b) {
             input[0] = (uint8_t)(b & 1u);
@@ -101,10 +105,10 @@ int main(int argc, char **argv) {
                 goto fail;
         }
     }
-    elapsed = timer_ms_gettime() - start;
-    (void)snprintf(line, sizeof(line), "PASS: %lu vectors; %u gates; %lu ms",
+    elapsed = timer_ms_gettime64() - start;
+    (void)snprintf(line, sizeof(line), "PASS: %lu vectors; %u gates; %llu ms",
                    (unsigned long)pass, (unsigned)model.gate_count,
-                   (unsigned long)elapsed);
+                   (unsigned long long)elapsed);
     report(line);
     report("TEST_PASS: DCM1 load, CRC rejection, LUT3 inference");
     dbgio_flush();
