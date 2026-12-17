@@ -29,7 +29,7 @@ echo "JOBS=$JOBS"
 make -C "$KOS_BASE/utils/dc-chain" build-sh4 toolchain_profile=stable makejobs="$JOBS"
 
 export PATH="$KOS_CC_BASE/bin:$PATH"
-for tool in sh-elf-gcc sh-elf-ar sh-elf-objcopy sh-elf-objdump sh-elf-readelf; do
+for tool in sh-elf-gcc sh-elf-g++ sh-elf-ar sh-elf-objcopy sh-elf-objdump sh-elf-readelf; do
     command -v "$tool" >/dev/null || {
         echo "error: required SH-4 tool missing after bootstrap: $tool" >&2
         exit 4
