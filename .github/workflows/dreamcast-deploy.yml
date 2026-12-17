@@ -44,7 +44,7 @@ jobs:
           python -m tools.logic.validate --model examples/dreamcast/logic-demo/model/demo.dcm1
           python -m tools.logic.package examples/dreamcast/logic-demo/model/demo.dcm1 --output build/dc-ml-11-package
           cmp examples/dreamcast/logic-demo/model/demo.dcm1 build/dc-ml-11-package/model.dcm1
-          python -c "import json; m=json.load(open('build/dc-ml-11-package/manifest.json')); assert m['model']['sha256']=='7924f073ccec7b2496e9d8b3bb6aed71192e7143252dcb3bbcc0187586ce6fd2'"
+          python -c "import json; m=json.load(open('build/dc-ml-11-package/manifest.json')); assert m['model']['sha256']=='5042f12cf774f81aa1a1c8918ec2056b51b5c3d739cf875b188841e3e490dd92'"
   kos-compile:
     if: ${{ vars.KOS_TOOLCHAIN_READY == 'true' }}
     runs-on: [self-hosted, dreamcast-kos]
