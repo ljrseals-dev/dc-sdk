@@ -1,6 +1,7 @@
 /*
  * DC-ML-11 Dreamcast LUT3 demonstration.
  * Embedded DCM1 bytes are identical to model/demo.dcm1 (SHA-256 in README).
+ * Gate 0 = A AND B; gate 1 = (gate 0) XOR C; outputs expose both gates.
  */
 #include <kos.h>
 #include <dc/biosfont.h>
@@ -17,11 +18,14 @@
 
 static const uint8_t demo_dcm1[] = {
     0x44,0x43,0x4d,0x31,0x01,0x00,0x01,0x00,
-    0x03,0x00,0x00,0x00,0x01,0x00,0x00,0x00,
-    0x01,0x00,0x00,0x00,0x11,0x00,0x00,0x00,
-    0xa9,0xde,0x56,0xb8,0x00,0x00,0x00,0x00,
-    0x80,0x00,0x00,0x00,0x00,0x01,0x00,0x00,
-    0x00,0x02,0x00,0x00,0x00,0x03,0x00,0x00,0x00
+    0x03,0x00,0x00,0x00,0x02,0x00,0x00,0x00,
+    0x02,0x00,0x00,0x00,0x22,0x00,0x00,0x00,
+    0x54,0x64,0x24,0x97,0x00,0x00,0x00,0x00,
+    0x88,0x00,0x00,0x00,0x00,0x01,0x00,0x00,
+    0x00,0x00,0x00,0x00,0x00,0x66,0x03,0x00,
+    0x00,0x00,0x02,0x00,0x00,0x00,0x00,0x00,
+    0x00,0x00,0x03,0x00,0x00,0x00,0x04,0x00,
+    0x00,0x00
 };
 
 static dc_logic_gate gates[DEMO_MAX_GATES];
@@ -38,7 +42,7 @@ static void report(const char *line) {
 
 int main(int argc, char **argv) {
     uint8_t bad[sizeof(demo_dcm1)];
-    uint8_t input[3], result[1];
+    uint8_t input[3], result[2];
     char line[96];
     uint32_t a, b, c, pass = 0u;
     uint64_t elapsed, start;
@@ -55,8 +59,8 @@ int main(int argc, char **argv) {
     status = dc_logic_dcm1_read(demo_dcm1, sizeof(demo_dcm1),
                                 gates, DEMO_MAX_GATES, outputs,
                                 DEMO_MAX_OUTPUTS, &model);
-    if (status != DC_LOGIC_OK || model.gate_count > DEMO_MAX_GATES ||
-        model.output_count != 1u || model.input_count != 3u) {
+    if (status != DC_LOGIC_OK || model.gate_count != 2u ||
+        model.output_count != 2u || model.input_count != 3u) {
         report("TEST_FAIL: DCM1 load or bounds validation");
         dbgio_flush();
         return 1;
@@ -81,14 +85,16 @@ int main(int argc, char **argv) {
                 input[0] = (uint8_t)a;
                 input[1] = (uint8_t)b;
                 input[2] = (uint8_t)c;
-                status = dc_logic_model_eval(&model, input, 3u, result, 1u,
+                status = dc_logic_model_eval(&model, input, 3u, result, 2u,
                                              workspace, sizeof(workspace));
-                if (status != DC_LOGIC_OK || result[0] != (uint8_t)(a & b & c))
+                if (status != DC_LOGIC_OK ||
+                    result[0] != (uint8_t)(a & b) ||
+                    result[1] != (uint8_t)((a & b) ^ c))
                     goto fail;
                 ++pass;
-                (void)snprintf(line, sizeof(line), "%u%u%u -> %u",
+                (void)snprintf(line, sizeof(line), "%u%u%u -> %u,%u",
                                (unsigned)a, (unsigned)b, (unsigned)c,
-                               (unsigned)result[0]);
+                               (unsigned)result[0], (unsigned)result[1]);
                 report(line);
             }
         }
@@ -100,7 +106,7 @@ int main(int argc, char **argv) {
             input[0] = (uint8_t)(b & 1u);
             input[1] = (uint8_t)((b >> 1u) & 1u);
             input[2] = (uint8_t)((b >> 2u) & 1u);
-            if (dc_logic_model_eval(&model, input, 3u, result, 1u,
+            if (dc_logic_model_eval(&model, input, 3u, result, 2u,
                                     workspace, sizeof(workspace)) != DC_LOGIC_OK)
                 goto fail;
         }
@@ -110,7 +116,7 @@ int main(int argc, char **argv) {
                    (unsigned long)pass, (unsigned)model.gate_count,
                    (unsigned long long)elapsed);
     report(line);
-    report("TEST_PASS: DCM1 load, CRC rejection, LUT3 inference");
+    report("TEST_PASS: DCM1, 2-gate DAG, 2 outputs");
     dbgio_flush();
     return 0;
 
