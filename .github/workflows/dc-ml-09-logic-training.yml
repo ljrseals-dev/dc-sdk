@@ -22,6 +22,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: python -m compileall -q tools/logic tests/python
       - run: python -m unittest discover -s tests/python -v
+      - run: python3 tools/logic/train.py --dataset datasets/logic/examples/xor.json --epochs 100 --batch-size 32 --seed 42 --output /tmp/xor-direct.dcm1
       - run: python -m tools.logic.train --dataset datasets/logic/examples/xor.json --epochs 100 --batch-size 32 --seed 42 --output /tmp/xor.dcm1
       - run: python -m tools.logic.validate --model /tmp/xor.dcm1
       - run: make -C tests/ml -f Makefile.logic clean test

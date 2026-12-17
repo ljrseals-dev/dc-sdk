@@ -2,7 +2,9 @@
 import argparse,hashlib,json,platform,random,sys,time
 from pathlib import Path
 if __package__ in (None,""):
- sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
+ root=str(Path(__file__).resolve().parents[2]); script_dir=str(Path(__file__).resolve().parent)
+ if script_dir in sys.path:sys.path.remove(script_dir)
+ sys.path.insert(0,root)
  from tools.logic.dataset import load_dataset
  from tools.logic.optimizer import fit
  from tools.logic.export import encode

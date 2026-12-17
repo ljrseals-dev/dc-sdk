@@ -1,7 +1,7 @@
 import json
 MAX_BYTES=16*1024*1024
 def load_dataset(path):
- raw=open(path,"rb").read(MAX_BYTES+1)
+ with open(path,"rb") as f:raw=f.read(MAX_BYTES+1)
  if len(raw)>MAX_BYTES:raise ValueError("dataset exceeds 16 MiB")
  try:o=json.loads(raw.decode("utf-8"))
  except (UnicodeDecodeError,json.JSONDecodeError) as e:raise ValueError("invalid UTF-8 JSON") from e
