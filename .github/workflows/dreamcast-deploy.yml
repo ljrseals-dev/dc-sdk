@@ -66,7 +66,7 @@ jobs:
       - name: Compile DC-ML-11 for SH-4
         env:
           KOS_BASE: ${{ vars.KOS_BASE }}
-          EXPECTED_GCC_VERSION: ${{ vars.KOS_SH4_GCC_VERSION }}
+          EXPECTED_GCC_VERSION: "13.2.0"
         run: |
           set -eu
           test -f "$KOS_BASE/environ.sh"
