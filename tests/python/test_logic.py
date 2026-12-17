@@ -44,6 +44,20 @@ class LogicTests(unittest.TestCase):
             encode(fit(dataset, 7)[0]),
         )
 
+
+    def test_xor_trains_and_generalizes_to_disjoint_holdout(self):
+        dataset = load_dataset(ROOT / "datasets/logic/examples/xor.json")
+        model, history = fit(
+            dataset, seed=42, validation_fraction=0.125,
+            holdout_fraction=0.125, epochs=100, batch_size=32,
+        )
+        final = history[-1]["final"]
+        self.assertEqual(final["train"]["loss"], 0.0)
+        self.assertEqual(final["validation"]["loss"], 0.0)
+        self.assertEqual(final["holdout"]["loss"], 0.0)
+        for inputs, expected in dataset["samples"]:
+            self.assertEqual(model.evaluate(inputs), list(expected))
+
     def test_invalid_partition_rejected(self):
         dataset = load_dataset(ROOT / "datasets/logic/examples/xor.json")
         with self.assertRaises(ValueError):
