@@ -138,3 +138,26 @@ The manifest records the ELF name/path, byte size, SHA-256, repository source re
 - [ ] Repeat independently or on the alternate transport if that gate is required.
 
 A checklist item is complete only when its corresponding evidence is attached to the acceptance record. CI cannot check any physical-console item.
+
+## DC-ML-11 logic runtime acceptance
+
+The DC-ML-11 demo is an SH-4/KallistiOS application; it does not use AICA audio or require controller input. It automatically evaluates all eight 3-bit Boolean input combinations. The Python-trained DCM1 package used for the SH-4 CI build is downloaded from the preceding training/package job, SHA-256 checked against its manifest, and embedded without retraining or changing the model bytes.
+
+Build the demo:
+
+```sh
+source "$KOS_BASE/environ.sh"
+make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE"
+```
+
+Deploy with the same pinned dcload clients and booted console loaders documented above:
+
+```sh
+make deploy-ip DC_IP=192.168.1.42 ELF=examples/dreamcast/logic-demo/logic-demo.elf
+# Or, for a correctly wired Coders Cable:
+make deploy-ser DC_PORT=/dev/ttyUSB0 DC_BAUD=57600 ELF=examples/dreamcast/logic-demo/logic-demo.elf
+```
+
+Use actual operator-supplied IP/device settings; the values above are examples. Preserve the full console log. A successful run must include exactly one `TEST_PASS: DCM1, 2 gates, 2 outputs` line after the malformed-CRC rejection and all eight truth-table results. The two outputs are `A AND B` and `A XOR B`; the third input is intentionally irrelevant to these functions. Any `TEST_FAIL`, missing result marker, transfer without execution, or reset before the marker is a failed acceptance run.
+
+Record the console model/revision, video mode/display, boot media, dcload IP or serial transport, cable/adapter model, host OS, deployed ELF SHA-256, embedded DCM1 SHA-256 from `build/dc-ml-11/model-manifest.json`, and the complete log. The app has no controller dependency; the input vectors are exhaustive and generated internally. Record at least 10 independent runs for repeatability. Keep this physical-console record separate from any emulator record.
