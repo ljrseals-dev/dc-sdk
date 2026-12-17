@@ -98,8 +98,9 @@ jobs:
           grep -E '^export (KOS_BASE|KOS_CC_BASE|DC_ARM_BASE|DC_TOOLS_BASE)=' "$KOS_BASE/environ.sh"
       - name: Execute pinned SH-4 toolchain bootstrap
         run: |
-          set -euo pipefail
+          set -eo pipefail
           source "$KOS_BASE/environ.sh"
+          set -u
           JOBS=2 bash toolchain/dc-chain/bootstrap-sh4.sh 2>&1 | tee build-dc-chain-bootstrap.log
           mkdir -p build/dc-ml-11-r2
           cp build-dc-chain-bootstrap.log build/dc-ml-11-r2/
@@ -113,8 +114,9 @@ jobs:
           done | tee build/dc-ml-11-r2/toolchain-manifest.txt
       - name: Verify trained DCM1 bytes and compile the real KallistiOS application
         run: |
-          set -euo pipefail
+          set -eo pipefail
           source "$KOS_BASE/environ.sh"
+          set -u
           export PATH="$KOS_CC_BASE/bin:$PATH"
           mkdir -p build/dc-ml-11-r2
           cp build/dc-ml-11-trained-package/manifest.json build/dc-ml-11-r2/model-manifest.json
