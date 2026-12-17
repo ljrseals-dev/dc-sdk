@@ -25,3 +25,16 @@ The pinned KallistiOS gitlink (`b98aac9e9c4feccf896642d0986ff2d0e9e3d13a`) defau
 - SH-4 cross-compilation: successful KallistiOS target compile/link and recorded ELF/map.
 - Emulator: actual boot, model validation, all truth-table outputs and malformed-model rejection, with logs/screenshots.
 - Physical hardware: same acceptance procedure on a documented Dreamcast; emulator success is not physical acceptance.
+
+## Reproducible SH-4 toolchain bootstrap
+
+On Debian/Ubuntu, install the KallistiOS `dc-chain` prerequisites from the pinned KOS documentation (build-essential, bison, flex, gettext, texinfo, GMP, MPFR, MPC, ISL, zlib, libelf, wget/curl, git and subversion). Then build the pinned stable SH-4 toolchain:
+
+```sh
+git submodule update --init --recursive -- kos
+export KOS_BASE="$PWD/kos"
+export KOS_CC_BASE=/opt/toolchains/dc/sh-elf
+JOBS=2 bash toolchain/dc-chain/bootstrap-sh4.sh
+```
+
+The script refuses a different KOS gitlink commit and enforces SH GCC 13.2.0 after building. It records the compiler target and SHA-256 hashes of the SH compiler/binutils executables. The upstream dc-chain stable profile also selects binutils 2.43 and Newlib 4.3.0. Toolchain bootstrap was not executed in the inspected environment; treat the script as a reproducible procedure, not evidence that a local toolchain exists.
