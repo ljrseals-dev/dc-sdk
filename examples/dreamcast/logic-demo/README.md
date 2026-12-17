@@ -2,13 +2,16 @@
 
 Standalone KallistiOS SH-4 application. It embeds the exact DCM1 v1 fixture in `model/demo.dcm1`, validates it with the production C11 reader, rejects a corrupted-CRC copy, evaluates all eight three-input combinations, and reports a repeated-inference timing sample through the KOS debug console and video framebuffer.
 
-The two-gate model computes output 0 = A AND B and output 1 = A XOR B. The KOS build generates a C header directly from the DCM1 file. The SH-4 CI job downloads the exact multi-output model produced by Python training, verifies its SHA-256 against the package manifest, replaces the fixture, generates the header, and compiles those exact model bytes into the target ELF. It exercises an intermediate-gate reference and multiple model outputs. This is a deterministic runtime fixture, not a claim that this particular checked-in model was produced by the trainer. The packaging utility accepts the exact DCM1 bytes emitted by the Python training/export pipeline.
+The checked-in two-gate fixture computes output 0 = A AND B and output 1 = A XOR B; gate 1 includes gate 0 as an input reference. The KOS build generates a C header directly from the DCM1 file. The SH-4 CI job downloads the exact two-gate/two-output model produced by Python training, verifies its SHA-256 against the package manifest, replaces the fixture, generates the header, and compiles those exact trained model bytes into the target ELF. The CI training gate requires 100% train, validation and holdout accuracy before packaging.
 
 ## Build
 
 ```sh
 git submodule update --init --recursive -- kos
 export KOS_BASE="$PWD/kos"
+# Once per KOS checkout: create and edit the local environment configuration.
+cp "$KOS_BASE/doc/environ.sh.sample" "$KOS_BASE/environ.sh"
+# Edit environ.sh so KOS_BASE and KOS_CC_BASE point to your actual KOS/toolchain paths.
 . "$KOS_BASE/environ.sh"
 make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE"
 ```
