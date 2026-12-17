@@ -28,7 +28,7 @@ def main(argv=None):
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--output", required=True)
+    parser.add_argument("--output", required=True, help="output DCM1 file path")
     parser.add_argument("--validation-fraction", type=float, default=0.125)
     parser.add_argument("--holdout-fraction", type=float, default=0.125)
     parser.add_argument("--hidden-gates", type=int, default=0)
@@ -78,6 +78,10 @@ def main(argv=None):
                 "output_references": list(model.outputs),
             },
             "partition_sizes": final["partition_sizes"],
+            "partition_fractions": {
+                "validation": args.validation_fraction,
+                "holdout": args.holdout_fraction,
+            },
             "training_metrics": final["train"],
             "validation_metrics": final["validation"],
             "holdout_metrics": final["holdout"],
