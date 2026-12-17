@@ -22,8 +22,9 @@ Expected output is `logic-demo.elf`. This compiles for SH-4 only when `kos-cc` a
 - Gate record storage: `256 * sizeof(dc_logic_gate)`; compiler padding applies.
 - Output storage: `32 * sizeof(uint32_t)` (128 bytes).
 - Scalar workspace: 256 bytes.
-- Input/output scratch: 5 bytes.
-- These are static application allocations, not total Dreamcast RAM, stack, ELF/BSS, or KOS overhead. Obtain final section sizes from the SH-4 linker map and measure runtime stack/heap separately before claiming a complete memory budget.
+- Additional static scratch: 66-byte CRC-corruption buffer and 96-byte display-format buffer.
+- Automatic input/output scratch: 5 bytes, plus scalar locals and compiler-generated call-frame storage.
+- These are source-level capacities, not measured total Dreamcast RAM, peak stack, ELF/BSS, or KOS overhead. Obtain final section sizes from the SH-4 linker map and measure runtime stack/heap separately before claiming a complete memory budget.
 
 The embedded bytes and checked-in `model/demo.dcm1` are the same 66-byte artifact. Inference performs no heap allocation.
 
