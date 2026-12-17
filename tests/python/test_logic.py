@@ -11,7 +11,7 @@ from tools.logic.export import encode, decode
 
 class LogicTests(unittest.TestCase):
     def test_examples_and_disjoint_partitions(self):
-        for name in ("xor", "and", "or", "majority", "parity", "multiplexer"):
+        for name in ("xor", "and", "or", "nand", "nor", "xnor", "majority", "parity", "multiplexer", "half_adder", "full_adder", "comparator", "multi_output"):
             dataset = load_dataset(ROOT / "datasets/logic/examples" / (name + ".json"))
             model, history = fit(
                 dataset, 42, validation_fraction=0.2, holdout_fraction=0.2,
@@ -28,6 +28,16 @@ class LogicTests(unittest.TestCase):
             self.assertGreater(final["best_epoch"], 0)
             blob = encode(model)
             self.assertEqual(encode(decode(blob)), blob)
+
+    def test_dataset_provenance_and_exhaustive_validation(self):
+        for path in sorted((ROOT / "datasets/logic/examples").glob("*.json")):
+            dataset = load_dataset(path)
+            self.assertEqual(dataset["provenance"]["kind"], "synthetic")
+            self.assertTrue(dataset["validation"]["exhaustive"])
+            self.assertTrue(dataset["validation"]["unique_input_vectors"])
+            self.assertEqual(
+                dataset["validation"]["sample_count"], len(dataset["samples"])
+            )
 
     def test_checksum(self):
         dataset = load_dataset(ROOT / "datasets/logic/examples/xor.json")
