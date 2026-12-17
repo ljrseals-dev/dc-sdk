@@ -9,6 +9,37 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class LogicCliTests(unittest.TestCase):
+    def test_requested_xor_artifact_and_tool_commands(self):
+        model_path = ROOT / "models/logic/xor.dcm1"
+        manifest_path = ROOT / "models/logic/xor.dcm1.manifest.json"
+        command = [
+            sys.executable, str(ROOT / "tools/logic/train.py"),
+            "--dataset", "datasets/logic/examples/xor.json",
+            "--epochs", "100", "--batch-size", "32", "--seed", "42",
+            "--output", "models/logic/xor.dcm1",
+        ]
+        try:
+            trained = subprocess.run(
+                command, cwd=ROOT, text=True, capture_output=True,
+            )
+            self.assertEqual(trained.returncode, 0, trained.stdout + trained.stderr)
+            self.assertTrue(model_path.is_file())
+            self.assertTrue(manifest_path.is_file())
+            for module in ("validate", "inspect", "benchmark"):
+                args = [
+                    sys.executable, "-m", "tools.logic." + module,
+                    "--model", "models/logic/xor.dcm1",
+                ]
+                if module == "benchmark":
+                    args.extend(["--iterations", "5"])
+                result = subprocess.run(
+                    args, cwd=ROOT, text=True, capture_output=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        finally:
+            model_path.unlink(missing_ok=True)
+            manifest_path.unlink(missing_ok=True)
+
     def test_direct_and_module_invocations_are_equivalent(self):
         dataset = ROOT / "datasets/logic/examples/xor.json"
         with tempfile.TemporaryDirectory(prefix="dcml10-cli-") as temporary:
