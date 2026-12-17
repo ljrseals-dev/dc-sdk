@@ -54,6 +54,31 @@ def _partition(samples, seed, validation_fraction, holdout_fraction):
     )
 
 
+def _choose_primary_refs(train_rows, input_count):
+    """Choose the smallest conflict-free primary-input projection using train data only."""
+    candidates = []
+    for index in range(input_count):
+        candidates.append((index, index, index))
+    if input_count >= 2:
+        candidates.extend(((0, 1, 0), (0, 1, 1)))
+    if input_count >= 3:
+        candidates.extend(((0, 2, 0), (0, 2, 2), (1, 2, 1), (1, 2, 2), (0, 1, 2)))
+    for refs in candidates:
+        observed = {}
+        consistent = True
+        for inputs, expected in train_rows:
+            a, b, c = (inputs[index] for index in refs)
+            key = a | (b << 1) | (c << 2)
+            value = tuple(expected)
+            if key in observed and observed[key] != value:
+                consistent = False
+                break
+            observed[key] = value
+        if consistent:
+            return refs
+    return tuple(range(min(3, input_count))) if input_count == 3 else (0, 1, 0)
+
+
 def fit(dataset, seed=42, validation_fraction=0.2, holdout_fraction=0.2,
         epochs=100, batch_size=32, hidden_gates=0, patience=15):
     """Fit a fixed-topology LUT3 DAG using mini-batch coordinate descent.
@@ -88,12 +113,10 @@ def fit(dataset, seed=42, validation_fraction=0.2, holdout_fraction=0.2,
     for i in range(hidden_gates + output_count):
         limit = input_count + i
         if i >= hidden_gates:
-            if input_count >= 3:
-                refs = (0, 1, 2) if not hidden_gates else (0, 1, input_count)
-            elif input_count == 2:
-                refs = (0, 1, 0) if not hidden_gates else (0, 1, input_count)
+            if hidden_gates:
+                refs = (0, 1, input_count) if input_count >= 2 else (0, 0, input_count)
             else:
-                refs = (0, 0, 0) if not hidden_gates else (0, 0, input_count)
+                refs = _choose_primary_refs(train_rows, input_count)
         else:
             refs = tuple(rng.randrange(limit) for _ in range(3))
         gates.append(Gate(rng.randrange(256), refs))
