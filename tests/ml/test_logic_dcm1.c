@@ -37,7 +37,7 @@ static size_t make_blob(uint8_t *blob, uint32_t gates, uint32_t outputs) {
     put16(blob + 4, 1u); put16(blob + 6, 1u);
     put32(blob + 8, 3u); put32(blob + 12, gates); put32(blob + 16, outputs);
     for (i = 0; i < gates; ++i, off += GATE_SIZE) {
-        blob[off] = 0x96u;
+        blob[off] = 0x88u;
         put32(blob + off + 1u, 0u);
         put32(blob + off + 5u, 1u);
         put32(blob + off + 9u, 2u);
