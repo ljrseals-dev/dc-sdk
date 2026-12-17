@@ -1,0 +1,45 @@
+name: DC-ML Boolean logic runtime
+on:
+  push:
+    branches: [main, "feat/dreamcast-lop3-logic-runtime"]
+    paths: ["include/dc/ml/logic.h", "include/dc/ml/logic_model.h", "src/ml/logic.c", "src/ml/logic_model.c", "tests/ml/test_logic.c", "tests/ml/test_logic_model.c", "tests/ml/Makefile.logic", ".github/workflows/dc-ml-logic.yml"]
+  pull_request:
+    paths: ["include/dc/ml/logic.h", "include/dc/ml/logic_model.h", "src/ml/logic.c", "src/ml/logic_model.c", "tests/ml/test_logic.c", "tests/ml/test_logic_model.c", "tests/ml/Makefile.logic", ".github/workflows/dc-ml-logic.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  c11-boolean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and run C11 logic and model tests
+        run: make -C tests/ml -f Makefile.logic clean test
+      - name: Verify C++17 header compatibility
+        run: |
+          printf '#include "dc/ml/logic_model.h"\nint main() { return dc_logic_eval3(0x96u, 1u, 0u, 1u) > 1u; }\n' > /tmp/logic_abi.cpp
+          c++ -std=c++17 -Wall -Wextra -Werror -pedantic -Iinclude /tmp/logic_abi.cpp src/ml/logic.c src/ml/logic_model.c -o /tmp/logic_abi
+          /tmp/logic_abi
+
+  asan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run logic tests with AddressSanitizer
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+        run: make -C tests/ml -f Makefile.logic clean test CFLAGS="-std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address -fno-omit-frame-pointer"
+  ubsan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run logic tests with UndefinedBehaviorSanitizer
+        env:
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: make -C tests/ml -f Makefile.logic clean test CFLAGS="-std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-omit-frame-pointer"
