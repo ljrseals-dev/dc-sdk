@@ -19,7 +19,7 @@ def _metrics(model, rows):
 
 
 def fit(dataset, seed=42, validation_fraction=.25, epochs=100,
-        batch_size=32, hidden_gates=2, patience=15):
+        batch_size=32, hidden_gates=0, patience=15):
     """Train a fixed-topology LUT3 DAG with seeded mini-batch coordinate descent.
 
     Each batch performs real parameter updates: each of the eight truth-table
