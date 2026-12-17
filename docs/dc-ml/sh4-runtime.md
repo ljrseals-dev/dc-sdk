@@ -11,6 +11,7 @@ The DC-ML-11 demo uses a 256-gate static capacity, 32 output slots, and a 256-by
 ```sh
 git submodule update --init --recursive -- kos
 export KOS_BASE="$PWD/kos"
+cp "$KOS_BASE/doc/environ.sh.sample" "$KOS_BASE/environ.sh" # once; edit KOS_BASE/KOS_CC_BASE paths
 . "$KOS_BASE/environ.sh"
 make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE"
 ```
