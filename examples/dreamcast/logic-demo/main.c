@@ -1,0 +1,115 @@
+/*
+ * DC-ML-11 Dreamcast LUT3 demonstration.
+ * Embedded DCM1 bytes are identical to model/demo.dcm1 (SHA-256 in README).
+ */
+#include <kos.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "dc/ml/logic_dcm1.h"
+
+#define DEMO_MAX_GATES 256u
+#define DEMO_MAX_OUTPUTS 32u
+#define BENCH_ITERATIONS 1000u
+
+static const uint8_t demo_dcm1[] = {
+    0x44,0x43,0x4d,0x31,0x01,0x00,0x01,0x00,
+    0x03,0x00,0x00,0x00,0x01,0x00,0x00,0x00,
+    0x01,0x00,0x00,0x00,0x11,0x00,0x00,0x00,
+    0xa9,0xde,0x56,0xb8,0x00,0x00,0x00,0x00,
+    0x80,0x00,0x00,0x00,0x00,0x01,0x00,0x00,
+    0x00,0x02,0x00,0x00,0x00,0x03,0x00,0x00,0x00
+};
+
+static dc_logic_gate gates[DEMO_MAX_GATES];
+static uint32_t outputs[DEMO_MAX_OUTPUTS];
+static uint8_t workspace[DEMO_MAX_GATES];
+static dc_logic_model model;
+
+static void report(const char *line) {
+    dbgio_printf("%s\n", line);
+    bfont_draw_str(vram_s, 640, 8, 8, line);
+}
+
+int main(int argc, char **argv) {
+    uint8_t bad[sizeof(demo_dcm1)];
+    uint8_t input[3], result[1];
+    char line[96];
+    uint32_t a, b, c, pass = 0u, elapsed, start;
+    dc_logic_status status;
+    (void)argc;
+    (void)argv;
+
+    vid_set_mode(DM_640x480, PM_RGB565);
+    vid_clear(0);
+    (void)dbgio_dev_select("fs_dcload");
+    report("DC-ML-11 / SH-4 LUT3 runtime");
+    report("Loading embedded DCM1 v1 model...");
+
+    status = dc_logic_dcm1_read(demo_dcm1, sizeof(demo_dcm1),
+                                gates, DEMO_MAX_GATES, outputs,
+                                DEMO_MAX_OUTPUTS, &model);
+    if (status != DC_LOGIC_OK || model.gate_count > DEMO_MAX_GATES ||
+        model.output_count != 1u || model.input_count != 3u) {
+        report("TEST_FAIL: DCM1 load or bounds validation");
+        dbgio_flush();
+        return 1;
+    }
+
+    memcpy(bad, demo_dcm1, sizeof(bad));
+    bad[24] ^= 0x01u;
+    {
+        dc_logic_model rejected;
+        if (dc_logic_dcm1_read(bad, sizeof(bad), gates, DEMO_MAX_GATES,
+                               outputs, DEMO_MAX_OUTPUTS, &rejected) == DC_LOGIC_OK) {
+            report("TEST_FAIL: malformed CRC accepted");
+            dbgio_flush();
+            return 2;
+        }
+    }
+    report("PASS: malformed CRC rejected");
+
+    for (a = 0u; a < 2u; ++a) {
+        for (b = 0u; b < 2u; ++b) {
+            for (c = 0u; c < 2u; ++c) {
+                input[0] = (uint8_t)a;
+                input[1] = (uint8_t)b;
+                input[2] = (uint8_t)c;
+                status = dc_logic_model_eval(&model, input, 3u, result, 1u,
+                                             workspace, sizeof(workspace));
+                if (status != DC_LOGIC_OK || result[0] != (uint8_t)(a & b & c))
+                    goto fail;
+                ++pass;
+                (void)snprintf(line, sizeof(line), "%u%u%u -> %u",
+                               (unsigned)a, (unsigned)b, (unsigned)c,
+                               (unsigned)result[0]);
+                report(line);
+            }
+        }
+    }
+
+    start = timer_ms_gettime();
+    for (a = 0u; a < BENCH_ITERATIONS; ++a) {
+        for (b = 0u; b < 8u; ++b) {
+            input[0] = (uint8_t)(b & 1u);
+            input[1] = (uint8_t)((b >> 1u) & 1u);
+            input[2] = (uint8_t)((b >> 2u) & 1u);
+            if (dc_logic_model_eval(&model, input, 3u, result, 1u,
+                                    workspace, sizeof(workspace)) != DC_LOGIC_OK)
+                goto fail;
+        }
+    }
+    elapsed = timer_ms_gettime() - start;
+    (void)snprintf(line, sizeof(line), "PASS: %lu vectors; %u gates; %lu ms",
+                   (unsigned long)pass, (unsigned)model.gate_count,
+                   (unsigned long)elapsed);
+    report(line);
+    report("TEST_PASS: DCM1 load, CRC rejection, LUT3 inference");
+    dbgio_flush();
+    return 0;
+
+fail:
+    report("TEST_FAIL: inference mismatch or runtime error");
+    dbgio_flush();
+    return 3;
+}

@@ -1,0 +1,26 @@
+# DC-ML SH-4 runtime
+
+The runtime remains strict C11 and shares `logic_model.c` and `logic_dcm1.c` between host and Dreamcast. DCM1 v1 is little-endian and decoded byte-by-byte; the reader does not cast serialized bytes to aligned structures. Inference uses caller-owned gate/output arrays and caller-owned scalar workspace. No allocation or recursion occurs in scalar inference.
+
+## Dreamcast demo bounds
+
+The DC-ML-11 demo uses a 256-gate static capacity, 32 output slots, and a 256-byte scalar workspace. Its checked-in demonstration artifact is 49 bytes and contains one gate. Static storage avoids inference-time allocation and large automatic arrays. The C structure's padded size, ELF sections, stack usage, KOS allocations, and total RAM footprint must be measured from the target linker map/runtime; no total-RAM claim is made without those measurements.
+
+## Build
+
+```sh
+git submodule update --init --recursive -- kos
+export KOS_BASE="$PWD/kos"
+. "$KOS_BASE/environ.sh"
+make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE"
+```
+
+Capture `sh-elf-gcc --version`, `kos-cc --version`, KOS gitlink SHA, compiler flags, ELF/map file, and binary section sizes. Never silently fall back to host GCC.
+
+## Acceptance levels
+
+- Host C11: portable runtime and DCM1 tests.
+- Python/C parity: exact Python-exported bytes consumed by native C.
+- SH-4 cross-compilation: successful KallistiOS target compile/link and recorded ELF/map.
+- Emulator: actual boot, model validation, all truth-table outputs and malformed-model rejection, with logs/screenshots.
+- Physical hardware: same acceptance procedure on a documented Dreamcast; emulator success is not physical acceptance.
