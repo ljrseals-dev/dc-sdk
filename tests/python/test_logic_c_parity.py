@@ -1,4 +1,5 @@
 import hashlib
+import os
 import subprocess
 import tempfile
 import unittest
@@ -38,6 +39,21 @@ class NativeCParityTests(unittest.TestCase):
             )
             self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
 
+            sanitized_executable = temp / "logic_parity_sanitized"
+            sanitizer_command = list(compile_command)
+            sanitizer_command[2] = "-O1"
+            sanitizer_command[3:3] = [
+                "-fsanitize=address,undefined", "-fno-omit-frame-pointer"
+            ]
+            sanitizer_command[-1] = str(sanitized_executable)
+            sanitized_build = subprocess.run(
+                sanitizer_command, cwd=ROOT, text=True, capture_output=True
+            )
+            self.assertEqual(
+                sanitized_build.returncode, 0,
+                sanitized_build.stdout + sanitized_build.stderr,
+            )
+
             dataset_paths = sorted((ROOT / "datasets/logic/examples").glob("*.json"))
             self.assertTrue(dataset_paths, "no checked-in logic datasets found")
             total_vectors = 0
@@ -68,6 +84,21 @@ class NativeCParityTests(unittest.TestCase):
                 )
                 self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
                 self.assertEqual(first.stdout, second.stdout, "C runtime is not deterministic")
+                if dataset_path.stem == "multi_output":
+                    sanitizer_env = os.environ.copy()
+                    sanitizer_env["ASAN_OPTIONS"] = "detect_leaks=0:halt_on_error=1"
+                    sanitizer_env["UBSAN_OPTIONS"] = "halt_on_error=1:print_stacktrace=1"
+                    sanitized = subprocess.run(
+                        [str(sanitized_executable), str(model_path)],
+                        input=input_text, cwd=ROOT, text=True,
+                        capture_output=True, env=sanitizer_env,
+                    )
+                    self.assertEqual(
+                        sanitized.returncode, 0,
+                        sanitized.stdout + sanitized.stderr,
+                    )
+                    self.assertEqual(sanitized.stdout, first.stdout)
+                    print("DC-ML-10-R3 ASan+UBSan passed:", dataset_path.name)
                 c_rows = [line.strip() for line in first.stdout.splitlines()]
                 self.assertEqual(len(c_rows), len(dataset["samples"]))
                 for (inputs, expected), c_prediction in zip(dataset["samples"], c_rows):
