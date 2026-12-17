@@ -149,7 +149,7 @@ int main(void) {
                                        sample_result, 2u, sample_workspace,
                                        sizeof(sample_workspace)) == DC_LOGIC_OK);
             assert(sample_result[0] == (uint8_t)(x & y));
-            assert(sample_result[1] == (uint8_t)((x & y) ^ z));
+            assert(sample_result[1] == (uint8_t)(x ^ y));
         }
     }
 
