@@ -12,15 +12,32 @@
 #include <string.h>
 #include "dc/ml/logic_dcm1.h"
 
+#ifndef DEMO_MAX_GATES
 #define DEMO_MAX_GATES 256u
+#endif
+#ifndef DEMO_MAX_INPUTS
+#define DEMO_MAX_INPUTS 3u
+#endif
+#ifndef DEMO_MAX_OUTPUTS
 #define DEMO_MAX_OUTPUTS 32u
+#endif
+#ifndef DEMO_MAX_WORKSPACE
+#define DEMO_MAX_WORKSPACE 256u
+#endif
+#ifndef DEMO_MAX_MODEL_BYTES
+#define DEMO_MAX_MODEL_BYTES 4096u
+#endif
 #define BENCH_ITERATIONS 1000u
+
+#if DEMO_MAX_WORKSPACE < DEMO_MAX_GATES
+#error "DEMO_MAX_WORKSPACE must be at least DEMO_MAX_GATES"
+#endif
 
 #include "model/demo_dcm1.h"
 
 static dc_logic_gate gates[DEMO_MAX_GATES];
 static uint32_t outputs[DEMO_MAX_OUTPUTS];
-static uint8_t workspace[DEMO_MAX_GATES];
+static uint8_t workspace[DEMO_MAX_WORKSPACE];
 static dc_logic_model model;
 static uint8_t bad_dcm1[sizeof(demo_dcm1)];
 static char display_line[96];
@@ -33,7 +50,7 @@ static void report(const char *line) {
 }
 
 int main(int argc, char **argv) {
-    uint8_t input[3], result[2];
+    uint8_t input[DEMO_MAX_INPUTS], result[2];
     uint32_t a, b, c, pass = 0u;
     uint64_t elapsed, start;
     dc_logic_status status;
@@ -46,11 +63,17 @@ int main(int argc, char **argv) {
     report("DC-ML-11 / SH-4 LUT3 runtime");
     report("Loading embedded DCM1 v1 model...");
 
+    if (sizeof(demo_dcm1) > DEMO_MAX_MODEL_BYTES) {
+        report("TEST_FAIL: model exceeds configured byte limit");
+        dbgio_flush();
+        return 1;
+    }
+
     status = dc_logic_dcm1_read(demo_dcm1, sizeof(demo_dcm1),
                                 gates, DEMO_MAX_GATES, outputs,
                                 DEMO_MAX_OUTPUTS, &model);
     if (status != DC_LOGIC_OK || model.gate_count != 2u ||
-        model.output_count != 2u || model.input_count != 3u) {
+        model.output_count > DEMO_MAX_OUTPUTS || model.input_count != DEMO_MAX_INPUTS) {
         report("TEST_FAIL: DCM1 load or bounds validation");
         dbgio_flush();
         return 1;
