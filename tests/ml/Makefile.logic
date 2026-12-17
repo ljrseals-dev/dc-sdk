@@ -1,0 +1,11 @@
+CC ?= cc
+CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror -pedantic
+ROOT := ../..
+.PHONY: all test clean
+all: test_logic
+test_logic: test_logic.c $(ROOT)/src/ml/logic.c $(ROOT)/include/dc/ml/logic.h
+	$(CC) $(CFLAGS) -I$(ROOT)/include test_logic.c $(ROOT)/src/ml/logic.c -o $@
+test: test_logic
+	./test_logic
+clean:
+	rm -f test_logic
