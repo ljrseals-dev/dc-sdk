@@ -1,15 +1,18 @@
 CC ?= cc
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Werror -pedantic
 ROOT := ../..
-LOGIC_SOURCES := $(ROOT)/src/ml/logic.c $(ROOT)/src/ml/logic_model.c
+LOGIC_SOURCES := $(ROOT)/src/ml/logic.c $(ROOT)/src/ml/logic_model.c $(ROOT)/src/ml/logic_dcm1.c
 .PHONY: all test clean
-all: test_logic test_logic_model
+all: test_logic test_logic_model test_logic_dcm1
 test_logic: test_logic.c $(ROOT)/src/ml/logic.c $(ROOT)/include/dc/ml/logic.h
 	$(CC) $(CFLAGS) -I$(ROOT)/include test_logic.c $(ROOT)/src/ml/logic.c -o $@
 test_logic_model: test_logic_model.c $(LOGIC_SOURCES) $(ROOT)/include/dc/ml/logic_model.h
 	$(CC) $(CFLAGS) -I$(ROOT)/include test_logic_model.c $(LOGIC_SOURCES) -o $@
+test_logic_dcm1: test_logic_dcm1.c $(LOGIC_SOURCES)
+	$(CC) $(CFLAGS) -I$(ROOT)/include test_logic_dcm1.c $(LOGIC_SOURCES) -o $@
 test: all
 	./test_logic
 	./test_logic_model
+	./test_logic_dcm1
 clean:
-	rm -f test_logic test_logic_model
+	rm -f test_logic test_logic_model test_logic_dcm1

@@ -1,0 +1,28 @@
+name: DC-ML-09 logic training
+on:
+  push:
+    branches: [main, "feat/dc-ml-09-logic-training"]
+    paths: ["tools/logic/**", "datasets/logic/**", "tests/python/**", "include/dc/ml/logic_dcm1.h", "src/ml/logic_dcm1.c", "tests/ml/test_logic_dcm1.c", ".github/workflows/dc-ml-09-logic-training.yml"]
+  pull_request:
+    paths: ["tools/logic/**", "datasets/logic/**", "tests/python/**", "include/dc/ml/logic_dcm1.h", "src/ml/logic_dcm1.c", "tests/ml/test_logic_dcm1.c", ".github/workflows/dc-ml-09-logic-training.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m compileall -q tools/logic tests/python
+      - run: python -m unittest discover -s tests/python -v
+      - run: python -m tools.logic.train --dataset datasets/logic/examples/xor.json --epochs 100 --batch-size 32 --seed 42 --output /tmp/xor.dcm1
+      - run: python -m tools.logic.validate --model /tmp/xor.dcm1
+      - run: make -C tests/ml -f Makefile.logic clean test
+      - run: make -C tests/ml clean test
