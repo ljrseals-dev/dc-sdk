@@ -4,7 +4,7 @@ The runtime remains strict C11 and shares `logic_model.c` and `logic_dcm1.c` bet
 
 ## Dreamcast demo bounds
 
-The DC-ML-11 demo uses a 256-gate static capacity, 32 output slots, and a 256-byte scalar workspace. Its checked-in demonstration artifact is 49 bytes and contains one gate. Static storage avoids inference-time allocation and large automatic arrays. The C structure's padded size, ELF sections, stack usage, KOS allocations, and total RAM footprint must be measured from the target linker map/runtime; no total-RAM claim is made without those measurements.
+The DC-ML-11 demo uses a 256-gate static capacity, 32 output slots, and a 256-byte scalar workspace. Its checked-in demonstration fixture is 66 bytes, with three primary inputs, two LUT3 gates and two outputs. Gate 1 references gate 0, so the example exercises a real multi-gate DAG and shared runtime workspace. Static storage avoids inference-time allocation and large automatic arrays. The C structure's padded size, ELF sections, stack usage, KOS allocations, and total RAM footprint must be measured from the target linker map/runtime; no total-RAM claim is made without those measurements.
 
 ## Build
 
