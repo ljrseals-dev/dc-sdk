@@ -31,7 +31,7 @@ def main(argv=None):
     parser.add_argument("--output", required=True)
     parser.add_argument("--validation-fraction", type=float, default=0.2)
     parser.add_argument("--holdout-fraction", type=float, default=0.2)
-    parser.add_argument("--hidden-gates", type=int, default=2)
+    parser.add_argument("--hidden-gates", type=int, default=0)
     parser.add_argument("--patience", type=int, default=15)
     args = parser.parse_args(argv)
     if (args.epochs < 1 or args.batch_size < 1 or args.seed < 0
