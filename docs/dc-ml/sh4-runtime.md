@@ -1,6 +1,6 @@
 # DC-ML SH-4 runtime
 
-The runtime remains strict C11 and shares `logic_model.c` and `logic_dcm1.c` between host and Dreamcast. DCM1 v1 is little-endian and decoded byte-by-byte; the reader does not cast serialized bytes to aligned structures. Inference uses caller-owned gate/output arrays and caller-owned scalar workspace. No allocation or recursion occurs in scalar inference.
+The runtime remains strict C11 and shares `logic_model.c` and `logic_dcm1.c` between host and Dreamcast. The logic demo uses only the SH-4 CPU; it does not call AICA audio APIs or require an ARM7/AICA toolchain. DCM1 v1 is little-endian and decoded byte-by-byte; the reader does not cast serialized bytes to aligned structures. Inference uses caller-owned gate/output arrays and caller-owned scalar workspace. No allocation or recursion occurs in scalar inference.
 
 ## Dreamcast demo bounds
 
