@@ -1,7 +1,7 @@
 /*
  * DC-ML-11 Dreamcast LUT3 demonstration.
  * Embedded DCM1 bytes are identical to model/demo.dcm1 (SHA-256 in README).
- * Gate 0 = A AND B; gate 1 = (gate 0) XOR C; outputs expose both gates.
+ * The generated header embeds the exact DCM1 file selected for this build.
  */
 #include <kos.h>
 #include <dc/biosfont.h>
@@ -102,10 +102,10 @@ int main(int argc, char **argv) {
         }
     }
     elapsed = timer_ms_gettime64() - start;
-    (void)snprintf(line, sizeof(line), "PASS: %lu vectors; %u gates; %llu ms",
+    (void)snprintf(display_line, sizeof(display_line), "PASS: %lu vectors; %u gates; %llu ms",
                    (unsigned long)pass, (unsigned)model.gate_count,
                    (unsigned long long)elapsed);
-    report(line);
+    report(display_line);
     report("TEST_PASS: DCM1, 2 gates, 2 outputs");
     dbgio_flush();
     return 0;
