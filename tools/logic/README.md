@@ -19,7 +19,7 @@ Validate the exported model before deployment:
 
 ```sh
 python3 -m tools.logic.validate --model models/logic/xor.dcm1
-python3 tools/logic/package.py models/logic/xor.dcm1 --dataset datasets/logic/examples/xor.json --output build/dc-ml-deploy
+python3 -m tools.logic.package models/logic/xor.dcm1 --dataset datasets/logic/examples/xor.json --output build/dc-ml-deploy
 ```
 
-The package contains exact DCM1 bytes and a JSON manifest with model/dataset SHA-256, byte size, DCM1 compatibility, dimensions and gate count. Packaging does not retrain, rewrite, or reinterpret the model. The Dreamcast reader validates the artifact again on load.
+The package contains the exact DCM1 bytes and a JSON manifest with model/dataset SHA-256, byte size, DCM1 compatibility, dimensions and gate count. Packaging does not retrain, rewrite, or reinterpret the model. The Dreamcast reader validates the artifact again on load.

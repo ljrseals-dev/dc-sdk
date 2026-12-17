@@ -25,10 +25,12 @@ static dc_logic_gate gates[DEMO_MAX_GATES];
 static uint32_t outputs[DEMO_MAX_OUTPUTS];
 static uint8_t workspace[DEMO_MAX_GATES];
 static dc_logic_model model;
+static int video_row = 8;
 
 static void report(const char *line) {
     dbgio_printf("%s\n", line);
-    bfont_draw_str(vram_s, 640, 8, 8, line);
+    bfont_draw_str(vram_s, 640, 8, video_row, line);
+    video_row += 16;
 }
 
 int main(int argc, char **argv) {

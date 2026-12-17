@@ -2,7 +2,7 @@ name: DC-ML Boolean logic runtime
 on:
   push:
     branches: [main, "feat/dreamcast-lop3-logic-runtime"]
-    paths: ["include/dc/ml/logic.h", "include/dc/ml/logic_model.h", "src/ml/logic.c", "src/ml/logic_model.c", "tests/ml/test_logic.c", "tests/ml/test_logic_model.c", "tests/ml/Makefile.logic", ".github/workflows/dc-ml-logic.yml"]
+    paths: ["include/dc/ml/logic.h", "include/dc/ml/logic_model.h", "include/dc/ml/logic_dcm1.h", "src/ml/logic.c", "src/ml/logic_model.c", "src/ml/logic_dcm1.c", "tests/ml/**", "examples/dreamcast/logic-demo/**", "tests/ml/Makefile.logic", ".github/workflows/dc-ml-logic.yml"]
   pull_request:
     paths: ["include/dc/ml/logic.h", "include/dc/ml/logic_model.h", "src/ml/logic.c", "src/ml/logic_model.c", "tests/ml/test_logic.c", "tests/ml/test_logic_model.c", "tests/ml/Makefile.logic", ".github/workflows/dc-ml-logic.yml"]
   workflow_dispatch:
