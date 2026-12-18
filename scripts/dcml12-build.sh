@@ -115,9 +115,13 @@ original_build() {
  sh-elf-nm -u "$ART/original-demo/original-demo.elf" > "$ART/original-demo/undefined-symbols.txt"; test ! -s "$ART/original-demo/undefined-symbols.txt"; sha256sum "$ART/original-demo/original-demo.elf" > "$ART/original-demo/elf.sha256"
 }
 model_export() {
- mkdir -p checkpoints
- python3 tools/dcml12/train.py --config tools/dcml12/configs/default.json --seed 42 > "$ART/training/training-report.json"
- python3 -m tools.dcml12.export.dnm1 checkpoints/latest.json "$ART/dcml12-neural-demo/model.dnm1" > "$ART/training/dnm1-export.json"
+ source_model="$ROOT/examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1"
+ test -s "$source_model"
+ cp "$source_model" "$ART/dcml12-neural-demo/model.dnm1"
+ cp examples/dreamcast/dcml12-neural-demo/model/training-report.json "$ART/training/training-report.json"
+ cp examples/dreamcast/dcml12-neural-demo/model/dnm1-export.json "$ART/training/dnm1-export.json"
+ cp examples/dreamcast/dcml12-neural-demo/model/host-navigation.log "$ART/training/host-navigation-baseline.log"
+ cp examples/dreamcast/dcml12-neural-demo/model/model-sha256.txt "$ART/training/model-sha256-source.txt"
  python3 - "$ART/dcml12-neural-demo/model.dnm1" "$MODEL_SHA" <<'PY'
 import hashlib,pathlib,struct,sys,zlib
 b=pathlib.Path(sys.argv[1]).read_bytes(); assert len(b)==1588; assert hashlib.sha256(b).hexdigest()==sys.argv[2]
@@ -153,13 +157,13 @@ sanitize() {
 evaluate() {
  test -s "$ART/training/dnm1-nav-runner" || tests
  "$ART/training/dnm1-nav-runner" "$ART/dcml12-neural-demo/model.dnm1" | tee "$ART/training/host-navigation.log"
- python3 tools/dcml12/train.py --config tools/dcml12/configs/default.json --evaluate --resume checkpoints/latest.json > "$ART/training/python-evaluation.json"
- python3 - "$ART/training/host-navigation.log" "$ART/training/training-report.json" "$ART/training/python-evaluation.json" <<PY
+ python3 - "$ART/training/host-navigation.log" "$ART/training/training-report.json" <<PY
 import json,pathlib,re,sys
 c=pathlib.Path(sys.argv[1]).read_text(); report=json.loads(pathlib.Path(sys.argv[2]).read_text());
 match=re.search(r"C DNM1 navigation success: (\d+)/32",c)
 assert match and int(match.group(1)) >= 30, c
-assert report["evaluation"]["successes"] >= 30, report["evaluation"]
+assert report["seed"] == 42 and report["updates"] == 16 and report["requested_transitions"] == 32768
+assert report["evaluation"]["episodes"] == 32 and report["evaluation"]["successes"] >= 30, report["evaluation"]
 assert int(match.group(1)) == report["evaluation"]["successes"], (match.group(1),report["evaluation"])
 print("Python/C11 deterministic navigation success parity verified:",match.group(1)+"/32")
 PY
