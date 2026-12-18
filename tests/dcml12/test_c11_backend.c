@@ -40,6 +40,7 @@ int main(void)
     assert(dcml12_nav_reset(&a) == DCML12_NAV_OK);
     assert(a.steps == 0 && a.done == 0u && a.reset_count == 1u);
     assert(dcml12_nav_init(&b, ob, 8u, 8u, 24u, 42u, 0u) == DCML12_NAV_BUFFER_TOO_SMALL);
+    assert(dcml12_nav_init(&b, ob, sizeof(ob), 8u, UINT32_MAX, 42u, 0u) == DCML12_NAV_INVALID_ARGUMENT);
 
     assert(dcml12_nav_init(&batch[0], batch_obstacles[0], sizeof(batch_obstacles[0]),
                            8u, 24u, 1u, 0u) == DCML12_NAV_OK);
