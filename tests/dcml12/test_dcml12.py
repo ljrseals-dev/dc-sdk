@@ -65,6 +65,20 @@ class PerceptionTests(unittest.TestCase):
             self.assertGreaterEqual(float(image.min()), 0.0)
             self.assertLessEqual(float(image.max()), 1.0)
 
+
+    def test_crop_boundary_zero_padding(self):
+        self.env.x[0], self.env.y[0] = 0, 0
+        self.env.obstacles[0].fill(False)
+        self.env.obstacles[0, 0, 0] = True
+        global_image = global_view(self.env, 0)
+        regional = regional_view(self.env, 0, resolution=5, radius=5)
+        foveal = foveal_view(self.env, 0, center=(0, 0), resolution=5, radius=2)
+        self.assertEqual(float(global_image[0, 0, 0]), 1.0)
+        self.assertEqual(float(regional[0, 0, 0]), 0.0)
+        self.assertEqual(float(regional[0, 2, 2]), 1.0)
+        self.assertEqual(float(foveal[0, 0, 0]), 0.0)
+        self.assertEqual(float(foveal[0, 2, 2]), 1.0)
+
     def test_invalid_crop(self):
         with self.assertRaises(ValueError):
             foveal_view(self.env, 0, center=(99, 99))
