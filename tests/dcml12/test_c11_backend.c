@@ -32,6 +32,9 @@ int main(void)
     assert(a.x == b.x && a.y == b.y && a.goal_x == b.goal_x && a.goal_y == b.goal_y);
     assert(a.steps == b.steps && a.done == b.done && a.success == b.success);
     assert(memcmp(oa, ob, sizeof(oa)) == 0);
+    wire[8u] ^= 1u;
+    assert(dcml12_nav_deserialize(&b, ob, sizeof(ob), wire, written) == DCML12_NAV_INVALID_STATE);
+    wire[8u] ^= 1u;
     wire[written - 1u] ^= 1u;
     assert(dcml12_nav_deserialize(&b, ob, sizeof(ob), wire, written) == DCML12_NAV_INVALID_STATE);
     assert(dcml12_nav_reset(&a) == DCML12_NAV_OK);
