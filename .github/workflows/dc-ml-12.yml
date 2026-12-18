@@ -8,6 +8,7 @@ on:
       - "include/dc/ml/dcml12_*.h"
       - "src/ml/dcml12_*.c"
       - "docs/DC-ML-12-*.md"
+      - "examples/dreamcast/dcml12-neural-demo/**"
   pull_request:
     paths:
       - ".github/workflows/dc-ml-12.yml"
