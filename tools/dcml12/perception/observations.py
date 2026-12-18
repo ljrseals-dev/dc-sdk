@@ -17,8 +17,9 @@ def _grid(env, index, resolution, center_x, center_y, radius):
     wx = np.clip(wx, 0, env.width - 1)
     wy = np.clip(wy, 0, env.width - 1)
     out = np.zeros((3, resolution, resolution), dtype=np.float32)
-    occ = env.obstacles[index][np.ix_(wy, wx)]
-    out[0] = occ.astype(np.float32)
+    occ = env.obstacles[index][np.ix_(wy, wx)].astype(np.float32)
+    valid = valid_y[:, None] & valid_x[None, :]
+    out[0] = occ * valid.astype(np.float32)
     if valid_y.any() and valid_x.any():
         agent_x, agent_y = int(env.x[index]), int(env.y[index])
         goal_x, goal_y = int(env.goal_x[index]), int(env.goal_y[index])
@@ -36,7 +37,7 @@ def _grid(env, index, resolution, center_x, center_y, radius):
 def global_view(env, index, resolution=64):
     """Whole-world occupancy, agent and objective channels."""
     return _grid(env, index, resolution, (env.width - 1) / 2,
-                 (env.width - 1) / 2, env.width / 2)
+                 (env.width - 1) / 2, (env.width - 1) / 2)
 
 
 def regional_view(env, index, resolution=128, radius=5):
