@@ -1,5 +1,5 @@
 /*
- * DC-ML-12-R6.2 Dreamcast neural navigation acceptance demo.
+ * DC-ML-12-R6.3 Dreamcast neural navigation acceptance demo.
  * The trained DNM1 actor controls all 32 deterministic environments.
  */
 #include <kos.h>
@@ -149,12 +149,12 @@ int main(int argc, char **argv)
     (void)argv;
 
     if (dbgio_dev_select("scif") != 0) {
-        (void)fprintf(stderr, "DC-ML-12-R6.2: SCIF initialization failed\n");
+        (void)fprintf(stderr, "DC-ML-12-R6.3: SCIF initialization failed\n");
         return 9;
     }
     dbgio_enable();
     serial_ready = 1;
-    report("DC-ML-12-R6.2");
+    report("DC-ML-12-R6.3");
     report("KallistiOS initialized: PASS");
     report("SH-4 application initialized: PASS");
     report("SCIF serial output: PASS");
@@ -346,12 +346,12 @@ int main(int argc, char **argv)
                    (unsigned long long)environment_steps);
     report(display_line);
     if (serial_failed) {
-        (void)fprintf(stderr, "DC-ML-12-R6.2: SCIF output failed during execution\n");
+        (void)fprintf(stderr, "DC-ML-12-R6.3: SCIF output failed during execution\n");
         return 12;
     }
     report("DC-ML-12 ACCEPTANCE: PASS");
     if (dbgio_flush() != 0) {
-        (void)fprintf(stderr, "DC-ML-12-R6.2: final SCIF flush failed\n");
+        (void)fprintf(stderr, "DC-ML-12-R6.3: final SCIF flush failed\n");
         return 13;
     }
     return 0;
