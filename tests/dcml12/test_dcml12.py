@@ -10,9 +10,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from tools.dcml12.simulation import NavigationBatch
+from tools.dcml12.simulation import NavigationBatch, MultiAgentNavigationBatch
 from tools.dcml12.perception import global_view, regional_view, foveal_view
-from tools.dcml12.agents import ActorCritic
+from tools.dcml12.agents import ActorCritic, PolicySet
 from tools.dcml12.training.ppo import generalized_advantage_estimate
 
 
