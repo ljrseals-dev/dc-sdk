@@ -90,13 +90,18 @@ dcml12_nav_status dcml12_nav_init(dcml12_nav_state *state,
     state->y = (int32_t)dcml12_randbelow(state, width);
     state->obstacles[(size_t)state->y * width + (uint32_t)state->x] = 0u;
     attempts = 0u;
-    do {
+    while (attempts < width * width * 4u) {
         state->goal_x = (int32_t)dcml12_randbelow(state, width);
         state->goal_y = (int32_t)dcml12_randbelow(state, width);
         ++attempts;
-    } while ((state->goal_x == state->x && state->goal_y == state->y) ||
-             state->obstacles[(size_t)state->goal_y * width + (uint32_t)state->goal_x] != 0u);
-    if (attempts > width * width * 4u) {
+        if ((state->goal_x != state->x || state->goal_y != state->y) &&
+            state->obstacles[(size_t)state->goal_y * width + (uint32_t)state->goal_x] == 0u) {
+            break;
+        }
+    }
+    if (attempts == width * width * 4u &&
+        (state->goal_x == state->x && state->goal_y == state->y ||
+         state->obstacles[(size_t)state->goal_y * width + (uint32_t)state->goal_x] != 0u)) {
         for (i = 0u; i < cells; ++i) {
             if (state->obstacles[i] == 0u &&
                 ((int32_t)(i % width) != state->x ||
@@ -105,6 +110,9 @@ dcml12_nav_status dcml12_nav_init(dcml12_nav_state *state,
                 state->goal_y = (int32_t)(i / width);
                 break;
             }
+        }
+        if (i == cells) {
+            return DCML12_NAV_INVALID_STATE;
         }
     }
     state->steps = 0;
