@@ -1,5 +1,5 @@
 /*
- * DC-ML-12-R6.1 Dreamcast neural navigation acceptance demo.
+ * DC-ML-12-R6.2 Dreamcast neural navigation acceptance demo.
  * The trained DNM1 actor controls all 32 deterministic environments.
  */
 #include <kos.h>
@@ -138,7 +138,7 @@ int main(int argc, char **argv)
     uint32_t completed = 0u;
     uint32_t step, env_index;
     uint64_t evaluation_start, evaluation_elapsed;
-    uint64_t inference_start, step_start;
+    uint64_t step_start;
     uint64_t inference_calls = 0u;
     uint64_t environment_steps = 0u;
     uint64_t total_episode_steps = 0u;
@@ -149,12 +149,12 @@ int main(int argc, char **argv)
     (void)argv;
 
     if (dbgio_dev_select("scif") != 0) {
-        (void)fprintf(stderr, "DC-ML-12-R6.1: SCIF initialization failed\n");
+        (void)fprintf(stderr, "DC-ML-12-R6.2: SCIF initialization failed\n");
         return 9;
     }
     dbgio_enable();
     serial_ready = 1;
-    report("DC-ML-12-R6.1");
+    report("DC-ML-12-R6.2");
     report("KallistiOS initialized: PASS");
     report("SH-4 application initialized: PASS");
     report("SCIF serial output: PASS");
@@ -258,9 +258,17 @@ int main(int argc, char **argv)
                    "Failed episodes: %u", (unsigned)failures);
     report(display_line);
     (void)snprintf(display_line, sizeof(display_line),
-                   "Success rate: %u.%03u%%",
+                   "Success percentage: %u.%03u%%",
                    (unsigned)((successes * 100000u) / DEMO_ENVS) / 1000u,
                    (unsigned)((successes * 100000u) / DEMO_ENVS) % 1000u);
+    report(display_line);
+    (void)snprintf(display_line, sizeof(display_line),
+                   "Total reward centi: %lld",
+                   (long long)total_reward_centi);
+    report(display_line);
+    (void)snprintf(display_line, sizeof(display_line),
+                   "Mean reward centi: %lld",
+                   (long long)(total_reward_centi / (int64_t)DEMO_ENVS));
     report(display_line);
     (void)snprintf(display_line, sizeof(display_line),
                    "Mean reward: %s%llu.%02llu",
@@ -330,17 +338,20 @@ int main(int argc, char **argv)
                               DCML12_MODEL_HIDDEN * sizeof(float)));
     report(display_line);
     (void)snprintf(display_line, sizeof(display_line),
-                   "Evaluation steps: %llu; inference calls: %llu",
-                   (unsigned long long)environment_steps,
+                   "Inference calls: %llu",
                    (unsigned long long)inference_calls);
     report(display_line);
+    (void)snprintf(display_line, sizeof(display_line),
+                   "Environment transitions: %llu",
+                   (unsigned long long)environment_steps);
+    report(display_line);
     if (serial_failed) {
-        (void)fprintf(stderr, "DC-ML-12-R6.1: SCIF output failed during execution\n");
+        (void)fprintf(stderr, "DC-ML-12-R6.2: SCIF output failed during execution\n");
         return 12;
     }
     report("DC-ML-12 ACCEPTANCE: PASS");
     if (dbgio_flush() != 0) {
-        (void)fprintf(stderr, "DC-ML-12-R6.1: final SCIF flush failed\n");
+        (void)fprintf(stderr, "DC-ML-12-R6.2: final SCIF flush failed\n");
         return 13;
     }
     return 0;
