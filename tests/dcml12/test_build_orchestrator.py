@@ -1,5 +1,7 @@
 """Contract tests for the DC-ML-12 build entry point."""
+import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -8,9 +10,21 @@ SCRIPT = ROOT / "scripts" / "dcml12-build.sh"
 
 
 class BuildOrchestratorTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.workspace = Path(self.temp.name)
+        scripts = self.workspace / "scripts"
+        scripts.mkdir()
+        self.script = scripts / "dcml12-build.sh"
+        shutil.copy2(SCRIPT, self.script)
+        self.script.chmod(0o755)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
     def run_script(self, *args):
         return subprocess.run(
-            [str(SCRIPT), *args], cwd=ROOT, text=True,
+            [str(self.script), *args], cwd=self.workspace, text=True,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
         )
 
