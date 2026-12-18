@@ -76,8 +76,10 @@ class PerceptionTests(unittest.TestCase):
         self.assertEqual(float(global_image[0, 0, 0]), 1.0)
         self.assertEqual(float(regional[0, 0, 0]), 0.0)
         self.assertEqual(float(regional[0, 2, 2]), 1.0)
+        self.assertEqual(float(regional[1, 2, 2]), 1.0)
         self.assertEqual(float(foveal[0, 0, 0]), 0.0)
         self.assertEqual(float(foveal[0, 2, 2]), 1.0)
+        self.assertEqual(float(foveal[1, 2, 2]), 1.0)
 
     def test_invalid_crop(self):
         with self.assertRaises(ValueError):
