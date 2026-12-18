@@ -65,6 +65,22 @@ class PerceptionTests(unittest.TestCase):
             self.assertGreaterEqual(float(image.min()), 0.0)
             self.assertLessEqual(float(image.max()), 1.0)
 
+
+    def test_crop_boundary_zero_padding(self):
+        self.env.x[0], self.env.y[0] = 0, 0
+        self.env.obstacles[0].fill(False)
+        self.env.obstacles[0, 0, 0] = True
+        global_image = global_view(self.env, 0)
+        regional = regional_view(self.env, 0, resolution=5, radius=5)
+        foveal = foveal_view(self.env, 0, center=(0, 0), resolution=5, radius=2)
+        self.assertEqual(float(global_image[0, 0, 0]), 1.0)
+        self.assertEqual(float(regional[0, 0, 0]), 0.0)
+        self.assertEqual(float(regional[0, 2, 2]), 1.0)
+        self.assertEqual(float(regional[1, 2, 2]), 1.0)
+        self.assertEqual(float(foveal[0, 0, 0]), 0.0)
+        self.assertEqual(float(foveal[0, 2, 2]), 1.0)
+        self.assertEqual(float(foveal[1, 2, 2]), 1.0)
+
     def test_invalid_crop(self):
         with self.assertRaises(ValueError):
             foveal_view(self.env, 0, center=(99, 99))
@@ -82,6 +98,23 @@ class PPOTests(unittest.TestCase):
         self.assertGreater(metrics["gradient_norm"], 0.0)
         self.assertGreater(policy.last_gradient_norm, 0.0)
         self.assertTrue(any(np.any(before[k] != policy.params[k]) for k in before))
+
+
+    def test_ppo_clipped_surrogate_uses_clip_bound(self):
+        policy = ActorCritic(seed=19)
+        rng = np.random.default_rng(20)
+        obs = rng.normal(size=(32, 6))
+        actions, logp, values = policy.act(obs, rng)
+        advantages = rng.normal(size=32)
+        normalized = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
+        ratio = np.full(32, 2.0)
+        expected = -float(np.mean(np.minimum(
+            ratio * normalized, np.clip(ratio, 0.8, 1.2) * normalized)))
+        metrics = policy.update(
+            obs, actions, logp - np.log(2.0), advantages, values,
+            clip_ratio=0.2, entropy_coef=0.0, value_coef=0.0,
+            learning_rate=0.0)
+        self.assertAlmostEqual(metrics["policy_loss"], expected, places=10)
 
     def test_gae_terminal_mask(self):
         rewards = np.array([[1.0], [1.0]])

@@ -52,6 +52,16 @@ dcml12_nav_status dcml12_nav_step(dcml12_nav_state *state,
 dcml12_nav_status dcml12_nav_reset(dcml12_nav_state *state);
 dcml12_nav_status dcml12_nav_observation(const dcml12_nav_state *state,
                                          float output[6]);
+size_t dcml12_nav_serialized_size(const dcml12_nav_state *state);
+dcml12_nav_status dcml12_nav_serialize(const dcml12_nav_state *state,
+                                       uint8_t *output,
+                                       size_t output_capacity,
+                                       size_t *written);
+dcml12_nav_status dcml12_nav_deserialize(dcml12_nav_state *state,
+                                         uint8_t *obstacle_buffer,
+                                         size_t obstacle_capacity,
+                                         const uint8_t *input,
+                                         size_t input_size);
 dcml12_nav_status dcml12_nav_batch_step(dcml12_nav_state *states,
                                         const uint32_t *actions,
                                         int32_t *rewards,
