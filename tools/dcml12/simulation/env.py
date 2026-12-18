@@ -17,8 +17,8 @@ class NavigationBatch:
     def __init__(self, count=1, seed=42, width=16, max_steps=128, obstacle_density=0.08):
         if type(count) is not int or count < 1:
             raise ValueError("count must be a positive integer")
-        if type(seed) is not int or seed < 0:
-            raise ValueError("seed must be a non-negative integer")
+        if type(seed) is not int or seed < 0 or seed > 0xFFFFFFFF:
+            raise ValueError("seed must be an unsigned 32-bit integer")
         if type(width) is not int or width < 4:
             raise ValueError("width must be an integer >= 4")
         if type(max_steps) is not int or max_steps < 1:
@@ -27,7 +27,10 @@ class NavigationBatch:
             raise ValueError("obstacle_density must be in [0, 0.4)")
         self.count, self.seed, self.width, self.max_steps = count, seed, width, max_steps
         self.obstacle_density = float(obstacle_density)
-        self.rngs = [np.random.Generator(np.random.PCG64(seed + i)) for i in range(count)]
+        self.base_seeds = np.array([((seed + i) & 0xFFFFFFFF) or 0x6D2B79F5
+                                    for i in range(count)], dtype=np.uint32)
+        self.reset_counts = np.zeros(count, dtype=np.uint32)
+        self.rng_states = self.base_seeds.copy()
         self.x = np.zeros(count, dtype=np.int32)
         self.y = np.zeros(count, dtype=np.int32)
         self.goal_x = np.zeros(count, dtype=np.int32)
@@ -40,15 +43,50 @@ class NavigationBatch:
         for i in range(count):
             self._reset_one(i)
 
+    def _next_u32(self, i):
+        value = int(self.rng_states[i])
+        if value == 0:
+            value = 0x6D2B79F5
+        value = (value ^ ((value << 13) & 0xFFFFFFFF)) & 0xFFFFFFFF
+        value ^= value >> 17
+        value = (value ^ ((value << 5) & 0xFFFFFFFF)) & 0xFFFFFFFF
+        self.rng_states[i] = value
+        return value
+
+    def _randbelow(self, i, limit):
+        return self._next_u32(i) % limit
+
     def _reset_one(self, i):
-        rng = self.rngs[i]
-        self.obstacles[i] = rng.random((self.width, self.width)) < self.obstacle_density
-        self.x[i], self.y[i] = rng.integers(0, self.width, size=2)
+        seed = (int(self.base_seeds[i]) + int(self.reset_counts[i])) & 0xFFFFFFFF
+        if seed == 0:
+            seed = 0x6D2B79F5
+        self.rng_states[i] = seed
+        threshold = int(self.obstacle_density * 4294967296.0)
+        for y in range(self.width):
+            for x in range(self.width):
+                self.obstacles[i, y, x] = self._next_u32(i) < threshold
+        self.x[i] = self._randbelow(i, self.width)
+        self.y[i] = self._randbelow(i, self.width)
         self.obstacles[i, self.y[i], self.x[i]] = False
-        while True:
-            gx, gy = rng.integers(0, self.width, size=2)
+        attempts = 0
+        limit = self.width * self.width * 4
+        while attempts < limit:
+            gx = self._randbelow(i, self.width)
+            gy = self._randbelow(i, self.width)
+            attempts += 1
             if (gx != self.x[i] or gy != self.y[i]) and not self.obstacles[i, gy, gx]:
                 break
+        if attempts == limit and ((gx == self.x[i] and gy == self.y[i]) or self.obstacles[i, gy, gx]):
+            found = False
+            for gy in range(self.width):
+                for gx in range(self.width):
+                    if not self.obstacles[i, gy, gx] and (gx != self.x[i] or gy != self.y[i]):
+                        found = True
+                        break
+                if found:
+                    break
+            if not found:
+                raise ValueError("obstacle map has no reachable objective cell")
         self.goal_x[i], self.goal_y[i] = gx, gy
         self.steps[i] = 0
         self.done[i] = False
@@ -64,7 +102,9 @@ class NavigationBatch:
                 raise ValueError("reset mask has wrong shape")
             indices = np.flatnonzero(mask)
         for i in indices:
-            self._reset_one(int(i))
+            i = int(i)
+            self.reset_counts[i] = (int(self.reset_counts[i]) + 1) & 0xFFFFFFFF
+            self._reset_one(i)
         return self.observations()
 
     def observations(self):
@@ -118,7 +158,9 @@ class NavigationBatch:
             "steps": self.steps.tolist(), "done": self.done.astype(int).tolist(),
             "success": self.success.astype(int).tolist(), "episode_return": self.episode_return.tolist(),
             "obstacles": self.obstacles.astype(int).tolist(),
-            "rng_states": [copy.deepcopy(r.bit_generator.state) for r in self.rngs],
+            "base_seeds": self.base_seeds.tolist(),
+            "reset_counts": self.reset_counts.tolist(),
+            "rng_states": self.rng_states.tolist(),
         }
 
     def load_state_dict(self, state):
@@ -138,7 +180,8 @@ class NavigationBatch:
         if np.any(self.x < 0) or np.any(self.x >= self.width) or np.any(self.y < 0) or np.any(self.y >= self.width):
             raise ValueError("agent position outside world bounds")
         self.obstacles = obstacles.copy()
-        if len(state["rng_states"]) != self.count:
-            raise ValueError("invalid PRNG state count")
-        for rng, rng_state in zip(self.rngs, state["rng_states"]):
-            rng.bit_generator.state = copy.deepcopy(rng_state)
+        for name in ("base_seeds", "reset_counts", "rng_states"):
+            value = np.asarray(state[name], dtype=np.uint32)
+            if value.shape != (self.count,):
+                raise ValueError("invalid PRNG state shape: " + name)
+            setattr(self, name, value.copy())
