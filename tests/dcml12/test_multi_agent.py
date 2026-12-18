@@ -2,7 +2,7 @@ import unittest
 import numpy as np
 
 from tools.dcml12.simulation import MultiAgentNavigationBatch
-from tools.dcml12.agents import PolicySet
+from tools.dcml12.agents import PolicySet\nfrom tools.dcml12.training import MultiAgentPPOTrainer
 
 
 class MultiAgentRuntimeTests(unittest.TestCase):
