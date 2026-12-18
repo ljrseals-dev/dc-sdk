@@ -157,7 +157,7 @@ evaluate() {
  python3 - "$ART/training/host-navigation.log" "$ART/training/training-report.json" "$ART/training/python-evaluation.json" <<PY
 import json,pathlib,re,sys
 c=pathlib.Path(sys.argv[1]).read_text(); report=json.loads(pathlib.Path(sys.argv[2]).read_text());
-match=re.search(r"C DNM1 navigation success: (\\d+)/32",c)
+match=re.search(r"C DNM1 navigation success: (\d+)/32",c)
 assert match and int(match.group(1)) >= 30, c
 assert report["evaluation"]["successes"] >= 30, report["evaluation"]
 assert int(match.group(1)) == report["evaluation"]["successes"], (match.group(1),report["evaluation"])
