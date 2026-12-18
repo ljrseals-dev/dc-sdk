@@ -1,6 +1,6 @@
 TARGET = dcml12-neural-demo.elf
 MAP = dcml12-neural-demo.map
-OBJS = main.o ../../../src/ml/dcml12_nav.o ../../../src/ml/dcml12_model.o
+OBJS = main.o ../../../src/ml/dcml12_nav.o ../../../src/ml/dcml12_model.o ../../../src/ml/dcml12_sha256.o
 CPPFLAGS += -I../../../include
 CFLAGS += -std=c11 -O2 -fstack-usage -Wall -Wextra
 

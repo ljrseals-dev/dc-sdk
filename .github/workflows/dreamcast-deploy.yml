@@ -8,8 +8,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: dreamcast-deploy-${{ github.ref }}
-  cancel-in-progress: true
+  group: dreamcast-deploy-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   offline-tests:
     runs-on: ubuntu-latest
@@ -39,6 +39,10 @@ jobs:
         run: python -m compileall -q deploy test-runner tools/logic tools/dcml12 tests/dcml12
       - name: Run DC-ML-12 unit tests
         run: python -m unittest discover -s tests/dcml12 -v
+      - name: Run SHA-256 known-vector host tests
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I include tests/dcml12/test_sha256.c src/ml/dcml12_sha256.c -o build-dcml12-sha256-test
+          ./build-dcml12-sha256-test
       - name: Check shell script syntax
         run: bash -n toolchain/dcload/build-tools.sh toolchain/dcload/build-loaders.sh toolchain/dc-chain/bootstrap-sh4.sh
       - name: Run offline deployment and manifest tests
