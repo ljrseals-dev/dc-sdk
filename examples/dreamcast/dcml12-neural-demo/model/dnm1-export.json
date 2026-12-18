@@ -1,0 +1,8 @@
+{
+  "architecture": "MLP_RELU_F32",
+  "bytes": 1588,
+  "format": "DNM1",
+  "path": "build/dc-ml-12-trained/navigation.dnm1",
+  "sha256": "13f4516ea350fb8bdba290fd867f286d61ca0a62441f33753b8a07f7295a0b8d",
+  "version": 1
+}

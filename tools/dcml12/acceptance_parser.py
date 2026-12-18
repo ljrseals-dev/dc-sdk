@@ -1,10 +1,10 @@
-"""Strict DC-ML-12-R6.2 validation of captured emulator and deployment evidence."""
+"""Strict DC-ML-12-R6.3 validation of captured emulator and deployment evidence."""
 import argparse
 import json
 import re
 from pathlib import Path
 
-MILESTONE = "DC-ML-12-R6.2"
+MILESTONE = "DC-ML-12-R6.3"
 EXPECTED_MODEL_SHA256 = "13f4516ea350fb8bdba290fd867f286d61ca0a62441f33753b8a07f7295a0b8d"
 EXPECTED_FLYCAST_SHA256 = "5b9f8a636a6acb8446bc78fe96650d8cb8233ac9f8ce69665dab3f39a1cbaae1"
 EXACT_MARKERS = (

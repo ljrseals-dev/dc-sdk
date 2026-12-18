@@ -19,7 +19,7 @@ class AcceptanceParserTests(unittest.TestCase):
         self.flycast_hash = root / "flycast.sha256"
         self.model_hash = root / "model.sha256"
         self.serial.write_text("\n".join([
-            "DC-ML-12-R6.2", "KallistiOS initialized: PASS",
+            "DC-ML-12-R6.3", "KallistiOS initialized: PASS",
             "SH-4 application initialized: PASS", "SCIF serial output: PASS",
             "DNM1 validation: PASS", f"DNM1 SHA-256: {EXPECTED_MODEL_SHA256}",
             "Neural inference: ACTIVE", "Evaluation environments: 32",
