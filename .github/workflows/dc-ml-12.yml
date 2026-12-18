@@ -51,5 +51,7 @@ jobs:
           python tools/dcml12/train.py --config tools/dcml12/configs/default.json --seed 42 | tee dcml12-smoke.json
           python -c "import json; r=json.load(open('dcml12-smoke.json')); assert r['evaluation']['success_rate'] > r['baseline']['success_rate'], r"
           python tools/dcml12/train.py --config tools/dcml12/configs/default.json --evaluate --resume checkpoints/latest.json
+      - name: Verify CLI overrides for batch size steps seed and CPU backend
+        run: python tools/dcml12/train.py --config tools/dcml12/configs/default.json --environments 256 --steps 1024 --seed 42 --backend cpu
       - name: Run host throughput benchmark
         run: python tools/dcml12/benchmarks/benchmark.py --batches 1,16,64,256,1024 --iterations 10
