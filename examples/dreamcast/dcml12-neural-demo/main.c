@@ -1,5 +1,5 @@
 /*
- * DC-ML-12-R5 Dreamcast neural navigation acceptance demo.
+ * DC-ML-12-R6.1 Dreamcast neural navigation acceptance demo.
  * The trained DNM1 actor controls all 32 deterministic environments.
  */
 #include <kos.h>
@@ -12,6 +12,7 @@
 #include <string.h>
 #include "dc/ml/dcml12_nav.h"
 #include "dc/ml/dcml12_model.h"
+#include "dc/ml/dcml12_sha256.h"
 #include "model/navigation_dnm1.h"
 
 #define DEMO_ENVS 32u
@@ -30,14 +31,30 @@ static uint64_t inference_samples_ns[BENCH_ITERATIONS];
 static uint64_t step_samples_ns[BENCH_ITERATIONS];
 static uint64_t sorted_samples_us[BENCH_ITERATIONS];
 static char display_line[112];
-static int video_row = 8;
+static uint32_t video_row = 0u;
+static int serial_ready = 0;
+static int serial_failed = 0;
+static int framebuffer_ready = 0;
 
 static void report(const char *line)
 {
-    dbgio_printf("%s\n", line);
-    (void)dbgio_flush();
-    bfont_draw_str(vram_s + (video_row * 640), 640, 1, line);
-    video_row += BFONT_HEIGHT;
+    if (serial_ready && !serial_failed) {
+        dbgio_printf("%s\n", line);
+        if (dbgio_flush() != 0) serial_failed = 1;
+    }
+    if (framebuffer_ready && vid_mode != NULL && vram_s != NULL &&
+        video_row + BFONT_HEIGHT <= vid_mode->height) {
+        char screen_line[64];
+        size_t max_chars = vid_mode->width / BFONT_THIN_WIDTH;
+        size_t length = strlen(line);
+        size_t copy = length < max_chars ? length : max_chars;
+        if (copy >= sizeof(screen_line)) copy = sizeof(screen_line) - 1u;
+        memcpy(screen_line, line, copy);
+        screen_line[copy] = '\0';
+        bfont_draw_str(vram_s + ((size_t)video_row * vid_mode->width),
+                       vid_mode->width, 1, screen_line);
+        video_row += BFONT_HEIGHT;
+    }
 }
 
 static int compare_u64(const void *left, const void *right)
@@ -131,18 +148,24 @@ int main(int argc, char **argv)
     (void)argc;
     (void)argv;
 
-    vid_set_mode(DM_640x480, PM_RGB565);
-    vid_clear(0, 0, 0);
-    report("DC-ML-12-R5");
-    report("KallistiOS initialized: PASS");
-    report("SH-4 application initialized: PASS");
-
     if (dbgio_dev_select("scif") != 0) {
-        report("SCIF serial selection: FAILED");
-        report("DC-ML-12 ACCEPTANCE: FAIL");
+        (void)fprintf(stderr, "DC-ML-12-R6.1: SCIF initialization failed\n");
         return 9;
     }
+    dbgio_enable();
+    serial_ready = 1;
+    report("DC-ML-12-R6.1");
+    report("KallistiOS initialized: PASS");
+    report("SH-4 application initialized: PASS");
     report("SCIF serial output: PASS");
+    vid_set_mode(DM_640x480, PM_RGB565);
+    if (vid_mode != NULL && vram_s != NULL && vid_mode->width == 640u &&
+        vid_mode->height >= BFONT_HEIGHT && vid_mode->pm == PM_RGB565) {
+        framebuffer_ready = 1;
+        vid_clear(0, 0, 0);
+    } else {
+        report("Framebuffer: UNAVAILABLE (serial output remains active)");
+    }
 
     if (dcml12_model_init(&model, dcml12_dnm1_model,
                           dcml12_dnm1_model_size) != DCML12_MODEL_OK) {
@@ -150,15 +173,18 @@ int main(int argc, char **argv)
         report("DC-ML-12 ACCEPTANCE: FAIL");
         return 1;
     }
-    if (strcmp(dcml12_dnm1_model_sha256, EXPECTED_MODEL_SHA256) != 0) {
-        report("DNM1 SHA-256 identity: FAIL");
-        report("DC-ML-12 ACCEPTANCE: FAIL");
-        return 10;
-    }
     report("DNM1 validation: PASS");
-    (void)snprintf(display_line, sizeof(display_line),
-                   "DNM1 SHA-256: %.64s", dcml12_dnm1_model_sha256);
-    report(display_line);
+    {
+        char actual_sha256[65];
+        dcml12_sha256_hex(dcml12_dnm1_model, dcml12_dnm1_model_size, actual_sha256);
+        if (strcmp(actual_sha256, EXPECTED_MODEL_SHA256) != 0) {
+            report("DNM1 SHA-256: FAIL");
+            report("DC-ML-12 ACCEPTANCE: FAIL");
+            return 10;
+        }
+        (void)snprintf(display_line, sizeof(display_line), "DNM1 SHA-256: %.64s", actual_sha256);
+        report(display_line);
+    }
     (void)snprintf(display_line, sizeof(display_line),
                    "DNM1 architecture: MLP_RELU_F32 6/32/5");
     report(display_line);
@@ -308,7 +334,14 @@ int main(int argc, char **argv)
                    (unsigned long long)environment_steps,
                    (unsigned long long)inference_calls);
     report(display_line);
+    if (serial_failed) {
+        (void)fprintf(stderr, "DC-ML-12-R6.1: SCIF output failed during execution\n");
+        return 12;
+    }
     report("DC-ML-12 ACCEPTANCE: PASS");
-    dbgio_flush();
+    if (dbgio_flush() != 0) {
+        (void)fprintf(stderr, "DC-ML-12-R6.1: final SCIF flush failed\n");
+        return 13;
+    }
     return 0;
 }

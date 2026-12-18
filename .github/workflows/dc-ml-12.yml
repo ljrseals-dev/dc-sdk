@@ -22,8 +22,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: dc-ml-12-${{ github.ref }}
-  cancel-in-progress: true
+  group: dc-ml-12-${{ github.repository }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: false
 jobs:
   python-ppo:
     runs-on: ubuntu-latest
