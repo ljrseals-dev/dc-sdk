@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+IFS=$'\n\t'
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+KOS_COMMIT=b98aac9e9c4feccf896642d0986ff2d0e9e3d13a
+MODEL_SHA=13f4516ea350fb8bdba290fd867f286d61ca0a62441f33753b8a07f7295a0b8d
+FLYCAST_SHA=5b9f8a636a6acb8446bc78fe96650d8cb8233ac9f8ce69665dab3f39a1cbaae1
+BRANCH=feat/dc-ml-12-r6-3-build-completion
+ART=artifacts; LOG=$ART/logs; REPORT=$ART/build-report.json
+JOBS=2; OFFLINE=0; SKIP_EMULATOR=0; YES=0; ACTION=; FAILED=0; BLOCKED=0
+CURRENT_STAGE=setup
+mkdir -p "$LOG" "$ART/toolchain" "$ART/kallistiOS" "$ART/original-demo" "$ART/dcml12-neural-demo" "$ART/training" "$ART/deployment"
+: > "$ART/stages.tsv"
+usage() {
+cat <<'EOF'
+Usage: ./scripts/dcml12-build.sh ACTION [options]
+Actions: --help --check-dependencies --install-dependencies --bootstrap-toolchain
+         --build-kos --build-original --build-neural --test --sanitize
+         --evaluate --emulate --package --full
+Options: --jobs N --offline --skip-emulator --keep-going --yes
+EOF
+}
+log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*"; }
+write_report() {
+ python3 - "$REPORT.tmp" "$ART/stages.tsv" "$FAILED" "$BLOCKED" <<'PY'
+import json,pathlib,sys
+out,source,failed,blocked=sys.argv[1:]
+rows=[]
+for line in pathlib.Path(source).read_text().splitlines():
+ f=line.split("\t")
+ if len(f)==5: rows.append({"id":f[0],"name":f[1],"status":f[2],"exit_code":int(f[3]),"duration_seconds":int(f[4])})
+status="FAILED" if int(failed) else ("BLOCKED" if int(blocked) else "PASSED")
+pathlib.Path(out).write_text(json.dumps({"milestone":"DC-ML-12-R6.3","repository":"ljrseals-dev/dc-sdk","branch":"feat/dc-ml-12-r6-3-build-completion","overall_status":status,"stages":rows},indent=2)+"\n")
+PY
+ mv -f "$REPORT.tmp" "$REPORT"
+}
+trap 'rc=$?; log "ERROR stage=$CURRENT_STAGE line=$LINENO exit=$rc"; exit "$rc"' ERR
+trap 'rc=$?; if (( rc != 0 )); then write_report; fi' EXIT
+record() { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" >> "$ART/stages.tsv"; }
+stage() {
+ id=$1; name=$2; shift 2; CURRENT_STAGE=$id-$name; start=$(date +%s); log "START $CURRENT_STAGE"
+ if "$@" > "$LOG/$id.log" 2>&1; then rc=0; status=PASSED; else rc=$?; status=FAILED; FAILED=1; fi
+ cat "$LOG/$id.log"; elapsed=$(( $(date +%s)-start )); record "$id" "$name" "$status" "$rc" "$elapsed"; log "$status $CURRENT_STAGE"
+ return "$rc"
+}
+blocked() { record "$1" "$2" BLOCKED 125 0; BLOCKED=1; }
+notrun() { record "$1" "$2" "NOT RUN" 0 0; }
+has() { command -v "$1" >/dev/null 2>&1; }
+deps() {
+ missing=0
+ for x in bash git make gcc cc python3 perl autoconf automake libtoolize bison flex makeinfo sha256sum; do
+  if has "$x"; then echo "FOUND $x: $(command -v "$x")"; else echo "MISSING $x"; missing=1; fi
+ done
+ for x in gmp mpfr mpc zlib libpng; do
+  if has pkg-config && pkg-config --exists "$x"; then echo "FOUND $x $(pkg-config --modversion "$x")"; else echo "MISSING/UNVERIFIED $x"; missing=1; fi
+ done
+ for x in png.h zlib.h; do
+  if printf '#include <%s>\n' "$x" | cc -x c -fsyntax-only - >/dev/null 2>&1; then echo "FOUND $x"; else echo "MISSING $x"; missing=1; fi
+ done
+ if has Xvfb || test -n "$(printenv DISPLAY || echo '')"; then echo "FOUND Xvfb/display"; else echo "MISSING Xvfb/display"; missing=1; fi
+ printf '{"missing_or_unverified":%s,"checked_at":"%s"}\n' "$missing" "$(date -u +%FT%TZ)" > "$ART/toolchain/dependency-report.json"
+ return "$missing"
+}
+install_deps() {
+ test "$OFFLINE" = 0 || { echo "offline prohibits installation"; return 2; }
+ if test "$YES" != 1; then read -r -p "Install system dependencies with sudo? [y/N] " answer; case "$answer" in y|Y|yes|YES) ;; *) echo "declined"; return 2;; esac; fi
+ if has dnf; then sudo dnf install -y git make gcc gcc-c++ python3 perl autoconf automake libtool bison flex texinfo gmp-devel mpfr-devel libmpc-devel zlib-devel libpng-devel xorg-x11-server-Xvfb xauth
+ elif has apt-get; then sudo apt-get update && sudo apt-get install -y git build-essential cmake python3 perl autoconf automake libtool-bin bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev zlib1g-dev libpng-dev xvfb xauth pkg-config
+ else echo "Unsupported package manager"; return 2; fi
+}
+repo_verify() {
+ test -f .gitmodules && test -f SUBMODULES.lock
+ test "$(git branch --show-current)" = "$BRANCH"
+ echo "HEAD=$(git rev-parse HEAD)"; git status --short
+}
+branch_verify() { git merge-base --is-ancestor 4ff231d04fb7383ffcfa6dcfd299c6243dc653ac HEAD; }
+submodule_verify() {
+ test "$(git ls-tree HEAD kos | awk '{print $3}')" = "$KOS_COMMIT"
+ test -e kos/.git
+ test "$(git -C kos rev-parse HEAD)" = "$KOS_COMMIT"
+}
+bootstrap() {
+ KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
+ export KOS_BASE KOS_CC_BASE JOBS
+ if test "$OFFLINE" = 1; then test -x "$KOS_CC_BASE/bin/sh-elf-gcc" || { echo "offline: SH-4 compiler unavailable"; return 125; }
+ else bash toolchain/dc-chain/bootstrap-sh4.sh; fi
+ export PATH="$KOS_CC_BASE/bin:$PATH"
+ test "$(sh-elf-gcc -dumpfullversion -dumpversion)" = 13.2.0
+ test "$(sh-elf-gcc -dumpmachine)" = sh-elf
+ for t in sh-elf-gcc sh-elf-g++ sh-elf-ld sh-elf-ar sh-elf-nm sh-elf-readelf sh-elf-objdump sh-elf-size; do command -v "$t"; sha256sum "$(command -v "$t")"; done > "$ART/toolchain/toolchain-manifest.txt"
+ sh-elf-gcc --version > "$ART/toolchain/gcc-version.txt"; sh-elf-as --version > "$ART/toolchain/binutils-version.txt"; sh-elf-gcc -dumpmachine > "$ART/toolchain/target-triplet.txt"
+ mkdir -p "$ART/toolchain/sh4-smoke-test"
+ printf '#include <stdint.h>\nvolatile uint32_t v=0x12345678u;\nuint32_t smoke(uint32_t x){return x^v;}\n' > "$ART/toolchain/sh4-smoke-test/smoke.c"
+ sh-elf-gcc -m4 -std=c11 -Wall -Wextra -Werror -c "$ART/toolchain/sh4-smoke-test/smoke.c" -o "$ART/toolchain/sh4-smoke-test/smoke.o"
+ sh-elf-readelf -h "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/elf-header.txt"; grep -Eq 'Machine:.*SuperH' "$ART/toolchain/sh4-smoke-test/elf-header.txt"
+ sh-elf-readelf -A "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/abi.txt"; sh-elf-objdump -d "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/disassembly.txt"; sh-elf-nm "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/symbols.txt"; sha256sum "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/object.sha256"
+}
+kos_build() {
+ KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf; export KOS_BASE KOS_CC_BASE; export PATH="$KOS_CC_BASE/bin:$PATH"
+ source "$KOS_BASE/environ.sh"; export PATH="$KOS_CC_BASE/bin:$PATH"
+ test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "$KOS_COMMIT"
+ make -C "$KOS_BASE" -j"$JOBS" 2>&1 | tee "$ART/kallistiOS/kos-build.log"
+ archive="$KOS_BASE/lib/dreamcast/libkallisti.a"; test -s "$archive"
+ sh-elf-ar t "$archive" > "$ART/kallistiOS/kos-archive-members.txt"; test -s "$ART/kallistiOS/kos-archive-members.txt"
+ sh-elf-nm -g --defined-only "$archive" > "$ART/kallistiOS/kos-symbols.txt"; sh-elf-nm -u "$archive" > "$ART/kallistiOS/kos-undefined-symbols.txt"; sha256sum "$archive" > "$ART/kallistiOS/libkallisti.sha256"
+}
+original_build() {
+ KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf; export KOS_BASE KOS_CC_BASE; source "$KOS_BASE/environ.sh"; export PATH="$KOS_CC_BASE/bin:$PATH"
+ make -C examples/dreamcast/logic-demo clean; make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE" V=1
+ cp examples/dreamcast/logic-demo/logic-demo.elf "$ART/original-demo/original-demo.elf"; cp examples/dreamcast/logic-demo/logic-demo.map "$ART/original-demo/original-demo.map"
+ sh-elf-readelf -h "$ART/original-demo/original-demo.elf" > "$ART/original-demo/elf-header.txt"; grep -Eq 'Machine:.*SuperH' "$ART/original-demo/elf-header.txt"
+ sh-elf-nm -u "$ART/original-demo/original-demo.elf" > "$ART/original-demo/undefined-symbols.txt"; test ! -s "$ART/original-demo/undefined-symbols.txt"; sha256sum "$ART/original-demo/original-demo.elf" > "$ART/original-demo/elf.sha256"
+}
+model_export() {
+ python3 -m tools.dcml12.export.dnm1 checkpoints/latest.json "$ART/dcml12-neural-demo/model.dnm1" > "$ART/training/dnm1-export.json"
+ python3 - "$ART/dcml12-neural-demo/model.dnm1" "$MODEL_SHA" <<'PY'
+import hashlib,pathlib,struct,sys,zlib
+b=pathlib.Path(sys.argv[1]).read_bytes(); assert len(b)==1588; assert hashlib.sha256(b).hexdigest()==sys.argv[2]
+m,v,a,i,h,o,q,n,c,f,r=struct.unpack_from("<4sHHHHHHIIII",b)
+assert (m,v,a,i,h,o,q)==(b"DNM1",1,1,6,32,5,0) and n==1556 and len(b)==32+n and zlib.crc32(b[32:])&0xffffffff==c and f==0 and r==0
+print("DNM1 structure, CRC32 and SHA-256 verified")
+PY
+ sha256sum "$ART/dcml12-neural-demo/model.dnm1" > "$ART/dcml12-neural-demo/model.sha256"
+ python3 -m tools.dcml12.export.embed "$ART/dcml12-neural-demo/model.dnm1" --output "$ART/dcml12-neural-demo/navigation_dnm1.h" > "$ART/training/embed-report.json"
+}
+neural_build() {
+ KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf; export KOS_BASE KOS_CC_BASE; source "$KOS_BASE/environ.sh"; export PATH="$KOS_CC_BASE/bin:$PATH"
+ mkdir -p examples/dreamcast/dcml12-neural-demo/model; cp "$ART/dcml12-neural-demo/model.dnm1" examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1
+ make -C examples/dreamcast/dcml12-neural-demo clean KOS_BASE="$KOS_BASE"; make -C examples/dreamcast/dcml12-neural-demo KOS_BASE="$KOS_BASE" V=1
+ cp examples/dreamcast/dcml12-neural-demo/dcml12-neural-demo.elf "$ART/dcml12-neural-demo/neural-demo.elf"; cp examples/dreamcast/dcml12-neural-demo/dcml12-neural-demo.map "$ART/dcml12-neural-demo/neural-demo.map"
+ sh-elf-readelf -h "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/elf-header.txt"; grep -Eq 'Machine:.*SuperH' "$ART/dcml12-neural-demo/elf-header.txt"
+ sh-elf-readelf -S "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/elf-sections.txt"; sh-elf-nm "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/elf-symbols.txt"; sh-elf-nm -u "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/undefined-symbols.txt"; test ! -s "$ART/dcml12-neural-demo/undefined-symbols.txt"
+ sh-elf-objdump -d "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/neural-demo.dis"; sha256sum "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/neural-demo.elf.sha256"
+}
+tests() {
+ python3 -m compileall -q tools/dcml12 tests/dcml12; python3 -m unittest discover -s tests/dcml12 -v
+ cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I include tests/dcml12/test_sha256.c src/ml/dcml12_sha256.c -o "$ART/training/sha256-test"; "$ART/training/sha256-test"
+ cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I include tests/dcml12/dnm1_nav_runner.c src/ml/dcml12_nav.c src/ml/dcml12_model.c -lm -o "$ART/training/dnm1-nav-runner"
+}
+sanitize() {
+ cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address -fno-omit-frame-pointer -I include tests/dcml12/dnm1_nav_runner.c src/ml/dcml12_nav.c src/ml/dcml12_model.c -lm -o "$ART/training/dnm1-nav-asan"
+ cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-omit-frame-pointer -I include tests/dcml12/dnm1_nav_runner.c src/ml/dcml12_nav.c src/ml/dcml12_model.c -lm -o "$ART/training/dnm1-nav-ubsan"
+ echo "Host-only sanitizer binaries compiled; not SH-4 sanitizer results."
+}
+evaluate() {
+ test -s "$ART/training/dnm1-nav-runner" || tests
+ "$ART/training/dnm1-nav-runner" "$ART/dcml12-neural-demo/model.dnm1" | tee "$ART/training/host-navigation.log"
+}
+emulate() {
+ test "$OFFLINE" = 0 || { echo "offline mode blocks Flycast download"; return 125; }
+ bin="$ART/dcml12-neural-demo/Flycast.AppImage"
+ curl -fL --retry 3 https://github.com/flyinghead/flycast/releases/download/v2.7/flycast-x86_64-2.7.AppImage -o "$bin"
+ echo "$FLYCAST_SHA  $bin" | sha256sum -c -; chmod +x "$bin"; printf 'Flycast v2.7\n' > "$ART/dcml12-neural-demo/flycast-version.txt"; sha256sum "$bin" > "$ART/dcml12-neural-demo/flycast.sha256"
+ test -s "$ART/dcml12-neural-demo/neural-demo.elf"; has xvfb-run || { echo "Xvfb unavailable"; return 125; }
+ set +e; xvfb-run -a timeout --signal=INT --kill-after=10 120 "$bin" -config Debug:SerialConsoleEnabled=yes "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/emulator.log" 2>&1; rc=$?; set -e
+ printf '%s\n' "$rc" > "$ART/dcml12-neural-demo/emulator.exit"; has import || { echo "ImageMagick import unavailable"; return 125; }; import -window root "$ART/dcml12-neural-demo/screenshot.png"
+ grep -E '^(DC-ML-12-R6.3|KallistiOS initialized:|SH-4 application initialized:|SCIF serial output:|DNM1 validation:|DNM1 SHA-256:|Neural inference:|Evaluation environments:|Completed episodes:|Successful episodes:|Failed episodes:|Success percentage:|Total reward centi:|Mean reward centi:|Mean episode length:|Inference calls:|Environment transitions:|Evaluation duration:|Inference latency|Environment step latency|DC-ML-12 ACCEPTANCE:)' "$ART/dcml12-neural-demo/emulator.log" > "$ART/dcml12-neural-demo/serial.log"
+ python3 tools/dcml12/acceptance_parser.py --serial "$ART/dcml12-neural-demo/serial.log" --emulator-log "$ART/dcml12-neural-demo/emulator.log" --exit-code "$rc" --screenshot "$ART/dcml12-neural-demo/screenshot.png" --elf "$ART/dcml12-neural-demo/neural-demo.elf" --flycast-version-file "$ART/dcml12-neural-demo/flycast-version.txt" --flycast-sha256-file "$ART/dcml12-neural-demo/flycast.sha256" --model-sha256-file "$ART/dcml12-neural-demo/model.sha256" --output "$ART/dcml12-neural-demo/acceptance-report.json"
+}
+package() {
+ test -s "$ART/original-demo/original-demo.elf" && test -s "$ART/dcml12-neural-demo/neural-demo.elf" && test -s "$ART/dcml12-neural-demo/model.dnm1"
+ cp docs/DREAMCAST-HARDWARE-TEST.md "$ART/deployment/hardware-checklist.md"
+ (cd "$ART" && find . -type f ! -path './deployment/SHA256SUMS' ! -path './deployment/deployment-manifest.json' -print0 | sort -z | xargs -0 sha256sum) > "$ART/deployment/SHA256SUMS"
+ python3 - "$ART/deployment/deployment-manifest.json" "$ROOT" "$KOS_COMMIT" <<'PY'
+import hashlib,json,pathlib,subprocess,sys
+out,root,kos=sys.argv[1:]; root=pathlib.Path(root)
+def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else "NOT MEASURED"
+doc={"milestone":"DC-ML-12-R6.3","repository":"ljrseals-dev/dc-sdk","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),"branch":subprocess.check_output(["git","branch","--show-current"],cwd=root,text=True).strip(),"kallistiOS_commit":kos,"model_sha256":sha(root/"artifacts/dcml12-neural-demo/model.dnm1"),"original_elf_sha256":sha(root/"artifacts/original-demo/original-demo.elf"),"neural_elf_sha256":sha(root/"artifacts/dcml12-neural-demo/neural-demo.elf"),"flycast_sha256":sha(root/"artifacts/dcml12-neural-demo/Flycast.AppImage"),"physical_hardware_acceptance":"BLOCKED — physical Dreamcast hardware not available for acceptance testing"}
+pathlib.Path(out).write_text(json.dumps(doc,indent=2)+"\n")
+PY
+}
+full() {
+ ok=1
+ stage 01 repository-verification repo_verify || ok=0
+ stage 02 branch-verification branch_verify || ok=0
+ stage 03 dependency-preflight deps || ok=0
+ stage 04 submodule-verification submodule_verify || ok=0
+ if test "$ok" = 1; then stage 05 host-tests tests || ok=0; else blocked 05 host-tests; fi
+ if test "$ok" = 1; then stage 06 host-sanitizers sanitize || ok=0; else blocked 06 host-sanitizers; fi
+ if test "$ok" = 1; then stage 07 dnm1-export-integrity model_export || ok=0; else blocked 07 dnm1-export-integrity; fi
+ if test "$ok" = 1; then stage 08 sh4-toolchain-smoke bootstrap || ok=0; else blocked 08 sh4-toolchain-smoke; fi
+ if test "$ok" = 1; then stage 09 kallistiOS-build kos_build || ok=0; else blocked 09 kallistiOS-build; fi
+ if test "$ok" = 1; then stage 10 original-elf-build original_build || ok=0; else blocked 10 original-elf-build; fi
+ if test "$ok" = 1; then stage 11 neural-elf-build neural_build || ok=0; else blocked 11 neural-elf-build; fi
+ if test "$ok" = 1; then stage 12 navigation-evaluation evaluate || ok=0; else blocked 12 navigation-evaluation; fi
+ if test "$ok" = 1 && test "$SKIP_EMULATOR" = 0; then stage 13 flycast-scif-acceptance emulate || ok=0; elif test "$SKIP_EMULATOR" = 1; then notrun 13 flycast-scif-acceptance; else blocked 13 flycast-scif-acceptance; fi
+ if test "$ok" = 1; then stage 14 deployment-package package || ok=0; else blocked 14 deployment-package; fi
+ test "$ok" = 1
+}
+while (($#)); do
+ case "$1" in
+ --help) usage; exit 0;;
+ --check-dependencies|--install-dependencies|--bootstrap-toolchain|--build-kos|--build-original|--build-neural|--test|--sanitize|--evaluate|--emulate|--package|--full) test -z "$ACTION" || { echo "choose one action"; exit 2; }; ACTION=$1;;
+ --jobs) shift; test "$#" -gt 0 || { echo "--jobs requires value"; exit 2; }; JOBS=$1; [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "invalid jobs"; exit 2; };;
+ --offline) OFFLINE=1;; --skip-emulator) SKIP_EMULATOR=1;; --keep-going) :;; --yes) YES=1;;
+ *) echo "unknown argument: $1"; exit 2;;
+ esac
+ shift
+done
+test -n "$ACTION" || { usage; exit 2; }
+case "$ACTION" in
+ --check-dependencies) stage 03 dependency-preflight deps;;
+ --install-dependencies) stage 03 install-dependencies install_deps;;
+ --bootstrap-toolchain) stage 08 sh4-toolchain-smoke bootstrap;;
+ --build-kos) stage 09 kallistiOS-build kos_build;;
+ --build-original) stage 10 original-elf-build original_build;;
+ --build-neural) stage 11 neural-elf-build neural_build;;
+ --test) stage 05 host-tests tests;;
+ --sanitize) stage 06 host-sanitizers sanitize;;
+ --evaluate) stage 12 navigation-evaluation evaluate;;
+ --emulate) stage 13 flycast-scif-acceptance emulate;;
+ --package) stage 14 deployment-package package;;
+ --full) full;;
+esac
+write_report
