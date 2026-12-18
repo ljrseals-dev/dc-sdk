@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -12,6 +13,7 @@ import sys
 sys.path.insert(0, str(ROOT))
 from tools.dcml12.agents import ActorCritic
 from tools.dcml12.export.dnm1 import encode_policy, export_checkpoint
+from tools.dcml12.export.embed import embed
 
 
 class DNM1ExportTests(unittest.TestCase):
