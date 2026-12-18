@@ -127,7 +127,7 @@ jobs:
       - name: Install reproducible SH-4 toolchain build prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential bison flex gettext texinfo gawk libgmp-dev libmpfr-dev libmpc-dev libisl-dev zlib1g-dev libelf-dev libjpeg-dev libexpat1-dev libncurses-dev libreadline-dev wget curl git subversion python3
+          sudo apt-get install -y build-essential bison flex gettext texinfo gawk libgmp-dev libmpfr-dev libmpc-dev libisl-dev zlib1g-dev libelf-dev libjpeg-dev libpng-dev libexpat1-dev libncurses-dev libreadline-dev wget curl git subversion python3
           sudo mkdir -p "$KOS_CC_BASE" /opt/toolchains/dc/arm-eabi /opt/toolchains/dc/bin
           sudo chown -R "$USER":"$USER" /opt/toolchains/dc
       - name: Configure KallistiOS environment without an AICA toolchain dependency
