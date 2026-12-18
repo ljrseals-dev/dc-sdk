@@ -192,7 +192,7 @@ jobs:
           sh-elf-size build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/size.txt
           sh-elf-objdump -d build/dc-ml-11-r2/logic-demo.elf > build/dc-ml-11-r2/logic-demo.dis
           mkdir -p build/dc-ml-11-r2/stack-usage
-          find examples/dreamcast/logic-demo src/ml -name '*.su' -print -exec cp --parents {} build/dc-ml-11-r2/stack-usage/ \\;
+          find examples/dreamcast/logic-demo src/ml -name '*.su' -print -exec cp --parents {} build/dc-ml-11-r2/stack-usage/ \;
           sha256sum build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/elf-sha256.txt
       - name: Generate measured static memory and stack report
         run: |
@@ -208,7 +208,7 @@ jobs:
           stack_records = []
           for path in su_files:
               for line in path.read_text(errors='replace').splitlines():
-                  fields = line.split('\\t')
+                  fields = line.split('\t')
                   if len(fields) >= 3 and fields[-2].isdigit():
                       stack_records.append({'function': fields[0], 'bytes': int(fields[-2]), 'classification': fields[-1]})
           report = {
@@ -225,7 +225,7 @@ jobs:
               'runtime_heap_and_kos_allocations': 'NOT MEASURED',
               'peak_total_ram': 'NOT MEASURED',
           }
-          (root / 'memory-report.json').write_text(json.dumps(report, indent=2) + '\\n')
+          (root / 'memory-report.json').write_text(json.dumps(report, indent=2) + '\n')
           print(json.dumps(report, indent=2))
           PY
       - uses: actions/upload-artifact@v4
