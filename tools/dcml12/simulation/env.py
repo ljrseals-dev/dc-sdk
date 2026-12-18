@@ -82,6 +82,7 @@ class NavigationBatch:
             raise ValueError("action outside [0, 4]")
         rewards = np.zeros(self.count, dtype=np.float32)
         active = ~self.done
+        old_distance = np.abs(self.goal_x - self.x) + np.abs(self.goal_y - self.y)
         dx = np.array([0, 0, -1, 1, 0], dtype=np.int32)[actions]
         dy = np.array([-1, 1, 0, 0, 0], dtype=np.int32)[actions]
         nx = np.clip(self.x + dx, 0, self.width - 1)
@@ -90,7 +91,8 @@ class NavigationBatch:
         for i in ids:
             if not self.obstacles[i, ny[i], nx[i]]:
                 self.x[i], self.y[i] = nx[i], ny[i]
-            rewards[i] = -0.01
+            new_distance = abs(int(self.goal_x[i]) - int(self.x[i])) + abs(int(self.goal_y[i]) - int(self.y[i]))
+            rewards[i] = -0.01 + 0.05 * float(old_distance[i] - new_distance)
             self.steps[i] += 1
             if self.x[i] == self.goal_x[i] and self.y[i] == self.goal_y[i]:
                 rewards[i] += 1.0
