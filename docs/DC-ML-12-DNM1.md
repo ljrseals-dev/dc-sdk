@@ -40,6 +40,14 @@ The exporter accepts only the documented 6-32-5 actor shape and finite numeric t
 
 The C11 loader is zero-copy: the caller retains the input byte buffer for the model lifetime. Inference uses bounded stack workspace (32 hidden values and 5 logits) and performs no heap allocation.
 
+For a Dreamcast application, embed the generated binary as a C array:
+
+```sh
+python -m tools.dcml12.export.embed models/navigation.dnm1 --output examples/dreamcast/dcml12-neural-demo/model/navigation_dnm1.h
+```
+
+The separate KOS demo source uses that generated header together with the C11 navigation and inference runtimes.
+
 Host tests export a checkpoint, load the resulting bytes through the actual C11 loader, compare the selected action, and reject a corrupted payload. ASan/UBSan host execution is included in CI.
 
 ## Limitations
