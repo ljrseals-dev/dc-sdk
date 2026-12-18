@@ -8,7 +8,7 @@ MODEL_SHA=13f4516ea350fb8bdba290fd867f286d61ca0a62441f33753b8a07f7295a0b8d
 FLYCAST_SHA=5b9f8a636a6acb8446bc78fe96650d8cb8233ac9f8ce69665dab3f39a1cbaae1
 BRANCH=feat/dc-ml-12-r6-3-build-completion
 ART=artifacts; LOG=$ART/logs; REPORT=$ART/build-report.json
-JOBS=2; OFFLINE=0; SKIP_EMULATOR=0; YES=0; ACTION=; FAILED=0; BLOCKED=0
+JOBS=2; OFFLINE=0; SKIP_EMULATOR=0; KEEP_GOING=0; YES=0; ACTION=; FAILED=0; BLOCKED=0
 CURRENT_STAGE=setup
 mkdir -p "$LOG" "$ART/toolchain" "$ART/kallistiOS" "$ART/original-demo" "$ART/dcml12-neural-demo" "$ART/training" "$ART/deployment"
 : > "$ART/stages.tsv"
@@ -182,7 +182,7 @@ full() {
  stage 02 branch-verification branch_verify || ok=0
  stage 03 dependency-preflight deps || ok=0
  stage 04 submodule-verification submodule_verify || ok=0
- if test "$ok" = 1; then stage 05 host-tests tests || ok=0; else blocked 05 host-tests; fi
+ if test "$ok" = 1 || test "$KEEP_GOING" = 1; then stage 05 host-tests tests || ok=0; else blocked 05 host-tests; fi
  if test "$ok" = 1; then stage 06 dnm1-export-integrity model_export || ok=0; else blocked 06 dnm1-export-integrity; fi
  if test "$ok" = 1; then stage 07 host-sanitizers sanitize || ok=0; else blocked 07 host-sanitizers; fi
  if test "$ok" = 1; then stage 08 sh4-toolchain-smoke bootstrap || ok=0; else blocked 08 sh4-toolchain-smoke; fi
@@ -199,7 +199,7 @@ while (($#)); do
  --help) usage; exit 0;;
  --check-dependencies|--install-dependencies|--bootstrap-toolchain|--build-kos|--build-original|--build-neural|--test|--sanitize|--evaluate|--emulate|--package|--full) test -z "$ACTION" || { echo "choose one action"; exit 2; }; ACTION=$1;;
  --jobs) shift; test "$#" -gt 0 || { echo "--jobs requires value"; exit 2; }; JOBS=$1; [[ "$JOBS" =~ ^[1-9][0-9]*$ ]] || { echo "invalid jobs"; exit 2; };;
- --offline) OFFLINE=1;; --skip-emulator) SKIP_EMULATOR=1;; --keep-going) :;; --yes) YES=1;;
+ --offline) OFFLINE=1;; --skip-emulator) SKIP_EMULATOR=1;; --keep-going) KEEP_GOING=1;; --yes) YES=1;;
  *) echo "unknown argument: $1"; exit 2;;
  esac
  shift
