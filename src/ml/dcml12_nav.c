@@ -35,7 +35,8 @@ dcml12_nav_status dcml12_nav_validate(const dcml12_nav_state *state)
         return DCML12_NAV_INVALID_ARGUMENT;
     }
     if (state->width < 4u || state->width > DCML12_NAV_MAX_WIDTH ||
-        state->max_steps == 0u) {
+        state->max_steps == 0u || state->max_steps > (uint32_t)INT32_MAX ||
+        state->rng_state == 0u) {
         return DCML12_NAV_INVALID_STATE;
     }
     required = (size_t)state->width * (size_t)state->width;
@@ -48,7 +49,9 @@ dcml12_nav_status dcml12_nav_validate(const dcml12_nav_state *state)
         (uint32_t)state->goal_x >= state->width ||
         (uint32_t)state->goal_y >= state->width ||
         state->steps < 0 || (uint32_t)state->steps > state->max_steps ||
-        state->done > 1u || state->success > 1u) {
+        state->done > 1u || state->success > 1u ||
+        (state->success != 0u && (state->done == 0u ||
+         state->x != state->goal_x || state->y != state->goal_y))) {
         return DCML12_NAV_INVALID_STATE;
     }
     if (state->obstacles[(size_t)state->y * state->width + (uint32_t)state->x] != 0u ||
@@ -70,7 +73,8 @@ dcml12_nav_status dcml12_nav_init(dcml12_nav_state *state,
     size_t i;
     uint32_t attempts;
     if (state == NULL || obstacle_buffer == NULL || width < 4u ||
-        width > DCML12_NAV_MAX_WIDTH || max_steps == 0u) {
+        width > DCML12_NAV_MAX_WIDTH || max_steps == 0u ||
+        max_steps > (uint32_t)INT32_MAX) {
         return DCML12_NAV_INVALID_ARGUMENT;
     }
     cells = (size_t)width * (size_t)width;
@@ -183,6 +187,12 @@ dcml12_nav_status dcml12_nav_reset(dcml12_nav_state *state)
     uint32_t reset_count;
     if (state == NULL) {
         return DCML12_NAV_INVALID_ARGUMENT;
+    }
+    {
+        dcml12_nav_status valid = dcml12_nav_validate(state);
+        if (valid != DCML12_NAV_OK) {
+            return valid;
+        }
     }
     width = state->width;
     max_steps = state->max_steps;
