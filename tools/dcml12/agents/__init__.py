@@ -1,3 +1,4 @@
-from .policy import ActorCritic\nfrom .multi_agent import PolicySet
+from .policy import ActorCritic
+from .multi_agent import PolicySet
 
 __all__ = ["ActorCritic", "PolicySet"]
