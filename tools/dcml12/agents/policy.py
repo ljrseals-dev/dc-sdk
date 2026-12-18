@@ -77,7 +77,7 @@ class ActorCritic:
         active = ((advantages >= 0) & (ratio <= 1.0 + clip_ratio)) | ((advantages < 0) & (ratio >= 1.0 - clip_ratio))
         dlogits = probs.copy()
         dlogits[np.arange(n), actions] -= 1.0
-        dlogits *= (-advantages * ratio * active)[:, None] / n
+        dlogits *= (advantages * ratio * active)[:, None] / n
         log_all = np.log(np.maximum(probs, 1e-12))
         ent = -np.sum(probs * log_all, axis=1)
         dlogits += entropy_coef * probs * (log_all + ent[:, None]) / n
