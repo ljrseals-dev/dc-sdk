@@ -1,0 +1,44 @@
+name: DC-ML-12 neural navigation and PPO
+on:
+  push:
+    paths:
+      - ".github/workflows/dc-ml-12.yml"
+      - "tools/dcml12/**"
+      - "tests/dcml12/**"
+  pull_request:
+    paths:
+      - ".github/workflows/dc-ml-12.yml"
+      - "tools/dcml12/**"
+      - "tests/dcml12/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dc-ml-12-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  python-ppo:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install NumPy
+        run: python -m pip install --disable-pip-version-check "numpy>=1.24,<3"
+      - name: Compile DC-ML-12 sources
+        run: python -m compileall -q tools/dcml12 tests/dcml12
+      - name: Run DC-ML-12 unit tests
+        run: python -m unittest discover -s tests/dcml12 -v
+      - name: Run smoke training and safe checkpoint restore
+        run: |
+          python tools/dcml12/train.py --config tools/dcml12/configs/default.json --seed 42
+          python tools/dcml12/train.py --config tools/dcml12/configs/default.json --evaluate --resume checkpoints/latest.json
+      - name: Run host throughput benchmark
+        run: python tools/dcml12/benchmarks/benchmark.py --batches 1,16,64,256,1024 --iterations 10
