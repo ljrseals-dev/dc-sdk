@@ -63,7 +63,7 @@ The installer action asks for explicit confirmation before using sudo. It refuse
 - DNM1 SHA-256: `13f4516ea350fb8bdba290fd867f286d61ca0a62441f33753b8a07f7295a0b8d`
 - Flycast v2.7 SHA-256: `5b9f8a636a6acb8446bc78fe96650d8cb8233ac9f8ce69665dab3f39a1cbaae1`
 
-The trained checkpoint is regenerated deterministically from the repository training configuration and seed 42, then exported and checked against the pinned model digest. A digest mismatch stops the build; the exporter does not replace the expected digest or substitute a different model.
+The original trained DNM1 was recovered from the successful R6.1 deployment artifact (workflow run `50272189047`, artifact `dc-ml-12-trained-dnm1-package`) and committed with its original training report, export metadata, C11 navigation result, and checksum provenance. R6.3 copies this exact 1,588-byte file into the build artifacts, independently recalculates SHA-256 and CRC32, and embeds it for the Dreamcast target. It does not retrain, replace, or regenerate the trained weights. A digest mismatch stops the build.
 
 ## Evidence boundaries
 
