@@ -48,7 +48,7 @@ python -m tools.dcml12.export.embed models/navigation.dnm1 --output examples/dre
 
 The separate KOS demo source uses that generated header together with the C11 navigation and inference runtimes.
 
-Host tests export a checkpoint, load the resulting bytes through the actual C11 loader, compare the selected action, and reject a corrupted payload. ASan/UBSan host execution is included in CI.
+Host tests export a checkpoint, load the resulting bytes through the actual C11 loader, compare the selected action, and reject a corrupted payload. ASan/UBSan host execution is included in CI. A closed-loop host runner also evaluates the trained DNM1 actor through the C11 navigation simulator and currently reproduces the Python evaluation result of 31/32 successful episodes.
 
 ## Limitations
 
