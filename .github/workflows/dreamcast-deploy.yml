@@ -33,8 +33,12 @@ jobs:
         run: |
           build/dcload/bin/dc-tool-ip -h
           build/dcload/bin/dc-tool-ser -h
+      - name: Install NumPy for DC-ML-12 training
+        run: python -m pip install --disable-pip-version-check "numpy>=1.24,<3"
       - name: Compile Python sources
         run: python -m compileall -q deploy test-runner tools/logic tools/dcml12 tests/dcml12
+      - name: Run DC-ML-12 unit tests
+        run: python -m unittest discover -s tests/dcml12 -v
       - name: Check shell script syntax
         run: bash -n toolchain/dcload/build-tools.sh toolchain/dcload/build-loaders.sh toolchain/dc-chain/bootstrap-sh4.sh
       - name: Run offline deployment and manifest tests
@@ -77,7 +81,7 @@ jobs:
           assert (zlib.crc32(model[32:]) & 0xffffffff) == crc
           assert flags == 0 and reserved == 0
           runner = (root / "host-navigation.log").read_text()
-          match = re.search(r"C DNM1 navigation success: (\\d+)/32", runner)
+          match = re.search(r"C DNM1 navigation success: (\d+)/32", runner)
           assert match and int(match.group(1)) >= 30, runner
           print(json.dumps({"model_bytes": len(model), "model_sha256": manifest["sha256"],
                             "python_successes": report["evaluation"]["successes"],
@@ -243,6 +247,7 @@ jobs:
           export PATH="$KOS_CC_BASE/bin:$PATH"
           mkdir -p build/dc-ml-12-r3/stack-usage
           cp build/dc-ml-12-trained/dnm1-export.json build/dc-ml-12-r3/dnm1-export.json
+          mkdir -p examples/dreamcast/dcml12-neural-demo/model
           cp build/dc-ml-12-trained/navigation.dnm1 examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1
           python3 - <<'PY'
           import hashlib, json, pathlib
@@ -267,7 +272,7 @@ jobs:
           sh-elf-size build/dc-ml-12-r3/dcml12-neural-demo.elf | tee build/dc-ml-12-r3/size.txt
           sh-elf-objdump -h build/dc-ml-12-r3/dcml12-neural-demo.elf | tee build/dc-ml-12-r3/objdump-sections.txt
           sh-elf-objdump -d build/dc-ml-12-r3/dcml12-neural-demo.elf > build/dc-ml-12-r3/neural-demo.dis
-          find examples/dreamcast/dcml12-neural-demo src/ml -name '*.su' -print -exec cp --parents {} build/dc-ml-12-r3/stack-usage/ ;
+          find examples/dreamcast/dcml12-neural-demo src/ml -name '*.su' -print -exec cp --parents {} build/dc-ml-12-r3/stack-usage/ \;
           sha256sum build/dc-ml-12-r3/dcml12-neural-demo.elf | tee build/dc-ml-12-r3/elf-sha256.txt
           sha256sum examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1 | tee build/dc-ml-12-r3/model-sha256.txt
           python3 - <<'PY'
@@ -288,7 +293,7 @@ jobs:
           stack_records = []
           for path in (root / "stack-usage").rglob("*.su"):
               for line in path.read_text(errors="replace").splitlines():
-                  fields = line.split("\\t")
+                  fields = line.split("\t")
                   if len(fields) >= 3 and fields[-2].isdigit():
                       stack_records.append({"function": fields[0], "bytes": int(fields[-2]), "classification": fields[-1]})
           report = {
@@ -309,7 +314,7 @@ jobs:
               "environment_step_latency": "target application runtime measurement; emulator/hardware execution required",
               "total_evaluation_time": "target application runtime measurement; emulator/hardware execution required"
           }
-          (root / "memory-report.json").write_text(json.dumps(report, indent=2) + "\\n")
+          (root / "memory-report.json").write_text(json.dumps(report, indent=2) + "\n")
           print(json.dumps(report, indent=2))
           PY
       - name: Generate measured static memory and stack report
@@ -349,6 +354,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: dc-ml-11-r2-sh4-build
-          path: |\n            build/dc-ml-11-r2/\n            build/dc-ml-12-r3/
+          name: dc-ml-12-r3-sh4-build
+          path: |
+            build/dc-ml-11-r2/
+            build/dc-ml-12-r3/
           if-no-files-found: warn
