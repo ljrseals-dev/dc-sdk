@@ -1,9 +1,9 @@
 name: Dreamcast deployment and smoke-test checks
 on:
   push:
-    paths: [".github/workflows/dreamcast-deploy.yml",".gitmodules","SUBMODULES.lock","kos","setup.sh","scripts/**","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","docs/DREAMCAST-HARDWARE-TEST.md","Makefile","README.md"]
+    paths: [".github/workflows/dreamcast-deploy.yml",".gitmodules","SUBMODULES.lock","kos","setup.sh","scripts/**","deploy/**","test-runner/**","toolchain/dcload/**","toolchain/dc-chain/**","examples/hardware-smoke/**","examples/dreamcast/logic-demo/**","docs/DREAMCAST-HARDWARE-TEST.md","docs/dc-ml/**","Makefile","README.md"]
   pull_request:
-    paths: [".github/workflows/dreamcast-deploy.yml","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","docs/DREAMCAST-HARDWARE-TEST.md","Makefile"]
+    paths: [".github/workflows/dreamcast-deploy.yml","toolchain/dc-chain/**","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","examples/dreamcast/logic-demo/**","docs/DREAMCAST-HARDWARE-TEST.md","docs/dc-ml/**","Makefile"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +13,7 @@ concurrency:
 jobs:
   offline-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -34,22 +34,214 @@ jobs:
           build/dcload/bin/dc-tool-ip -h
           build/dcload/bin/dc-tool-ser -h
       - name: Compile Python sources
-        run: python -m compileall -q deploy test-runner
+        run: python -m compileall -q deploy test-runner tools/logic
       - name: Check shell script syntax
-        run: bash -n toolchain/dcload/build-tools.sh toolchain/dcload/build-loaders.sh
+        run: bash -n toolchain/dcload/build-tools.sh toolchain/dcload/build-loaders.sh toolchain/dc-chain/bootstrap-sh4.sh
       - name: Run offline deployment and manifest tests
         run: make test-deploy
+      - name: Validate and package the checked-in DC-ML-11 model
+        run: |
+          python -m tools.logic.validate --model examples/dreamcast/logic-demo/model/demo.dcm1
+          python -m tools.logic.package examples/dreamcast/logic-demo/model/demo.dcm1 --output build/dc-ml-11-package
+          python -m tools.logic.embed examples/dreamcast/logic-demo/model/demo.dcm1 --output build/dc-ml-11-embed.h
+          cmp examples/dreamcast/logic-demo/model/demo.dcm1 build/dc-ml-11-package/model.dcm1
+          python -c "import json; m=json.load(open('build/dc-ml-11-package/manifest.json')); assert m['model']['sha256']=='439e8834b78cb42ad299e70b9b6488becc052016b7ed9255db8b345dc50c2ac0'"
+      - name: Train and package a multi-output deployment model
+        run: |
+          python tools/logic/train.py --dataset datasets/logic/examples/and_xor_multi.json --epochs 100 --batch-size 32 --seed 42 --hidden-gates 0 --output build/dc-ml-11-trained.dcm1
+          python -m tools.logic.validate --model build/dc-ml-11-trained.dcm1
+          python -m tools.logic.package build/dc-ml-11-trained.dcm1 --dataset datasets/logic/examples/and_xor_multi.json --output build/dc-ml-11-trained-package
+          cmp build/dc-ml-11-trained.dcm1 build/dc-ml-11-trained-package/model.dcm1
+          python -c "import json; a=json.load(open('build/dc-ml-11-trained.dcm1.manifest.json')); b=json.load(open('build/dc-ml-11-trained-package/manifest.json')); assert a['model_sha256']==b['model']['sha256']; assert a['dataset_sha256']==b['dataset']['sha256']; assert b['deployment_policy']['retrain'] is False; assert a['topology']['gates']==2 and a['topology']['outputs']==2; assert a['training_metrics']['accuracy']==1.0; assert a['validation_metrics']['accuracy']==1.0; assert a['holdout_metrics']['accuracy']==1.0"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dc-ml-11-trained-model-package
+          path: build/dc-ml-11-trained-package/
   kos-compile:
-    if: ${{ vars.KOS_TOOLCHAIN_READY == 'true' }}
-    runs-on: [self-hosted, dreamcast-kos]
-    timeout-minutes: 20
+    needs: offline-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      KOS_BASE: ${{ github.workspace }}/kos
+      KOS_CC_BASE: /opt/toolchains/dc/sh-elf
+      DC_ARM_BASE: /opt/toolchains/dc/arm-eabi
+      DC_TOOLS_BASE: /opt/toolchains/dc/bin
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - name: Compile SH-4 smoke ELF
-        env:
-          KOS_BASE: ${{ vars.KOS_BASE }}
+        with: {persist-credentials: false, submodules: false}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: dc-ml-11-trained-model-package
+          path: build/dc-ml-11-trained-package
+      - name: Initialize the exact pinned KallistiOS source
         run: |
-          test -f "$KOS_BASE/environ.sh"
+          git submodule update --init --recursive -- kos
+          test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
+      - name: Install reproducible SH-4 toolchain build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex gettext texinfo gawk libgmp-dev libmpfr-dev libmpc-dev libisl-dev zlib1g-dev libelf-dev libexpat1-dev libncurses-dev libreadline-dev wget curl git subversion python3
+          sudo mkdir -p "$KOS_CC_BASE" /opt/toolchains/dc/arm-eabi /opt/toolchains/dc/bin
+          sudo chown -R "$USER":"$USER" /opt/toolchains/dc
+      - name: Configure KallistiOS environment without an AICA toolchain dependency
+        run: |
+          cp "$KOS_BASE/doc/environ.sh.sample" "$KOS_BASE/environ.sh"
+          sed -i \
+            -e "s|^export KOS_BASE=.*|export KOS_BASE=\"$KOS_BASE\"|" \
+            -e "s|^export KOS_CC_BASE=.*|export KOS_CC_BASE=\"$KOS_CC_BASE\"|" \
+            -e "s|^export DC_ARM_BASE=.*|export DC_ARM_BASE=\"$DC_ARM_BASE\"|" \
+            -e "s|^export DC_TOOLS_BASE=.*|export DC_TOOLS_BASE=\"$DC_TOOLS_BASE\"|" \
+            "$KOS_BASE/environ.sh"
+          grep -E '^export (KOS_BASE|KOS_CC_BASE|DC_ARM_BASE|DC_TOOLS_BASE)=' "$KOS_BASE/environ.sh"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            /opt/toolchains/dc/sh-elf
+            kos/utils/dc-chain
+          key: dc-chain-${{ runner.os }}-kos-b98aac9e9c4feccf896642d0986ff2d0e9e3d13a-stable-gcc13.2.0-binutils2.43-newlib4.3.0.20230120-v1
+      - name: Execute pinned SH-4 toolchain bootstrap
+        run: |
+          set -eo pipefail
           source "$KOS_BASE/environ.sh"
-          make hardware-smoke KOS_BASE="$KOS_BASE"
+          set -u
+          JOBS=2 bash toolchain/dc-chain/bootstrap-sh4.sh 2>&1 | tee build-dc-chain-bootstrap.log
+          mkdir -p build/dc-ml-11-r2
+          cp build-dc-chain-bootstrap.log build/dc-ml-11-r2/
+          sh-elf-gcc -dumpfullversion -dumpversion | tee build/dc-ml-11-r2/gcc-version.txt
+          sh-elf-gcc -dumpmachine | tee build/dc-ml-11-r2/target-triplet.txt
+          sh-elf-as --version | head -n 1 | tee build/dc-ml-11-r2/binutils-version.txt
+          sh-elf-gcc -print-file-name=libc.a | tee build/dc-ml-11-r2/newlib-libc-path.txt
+          for tool in sh-elf-gcc sh-elf-ar sh-elf-objcopy sh-elf-objdump sh-elf-readelf sh-elf-size sh-elf-nm sh-elf-as; do
+            command -v "$tool"
+            sha256sum "$(command -v "$tool")"
+          done | tee build/dc-ml-11-r2/toolchain-manifest.txt
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, shutil, subprocess
+          kos = pathlib.Path(os.environ["KOS_BASE"])
+          profile = (kos / "utils/dc-chain/profiles/profile.stable.mk").read_text()
+          def profile_value(key):
+              for line in profile.splitlines():
+                  if line.startswith(key + "="):
+                      return line.split("=", 1)[1].strip()
+              raise SystemExit("missing KOS stable profile key: " + key)
+          names = ["sh-elf-gcc", "sh-elf-g++", "sh-elf-ar", "sh-elf-objcopy", "sh-elf-objdump", "sh-elf-readelf", "sh-elf-size", "sh-elf-nm", "sh-elf-as"]
+          executables = {}
+          for name in names:
+              path = shutil.which(name)
+              if not path:
+                  raise SystemExit("missing SH-4 tool: " + name)
+              data = pathlib.Path(path).read_bytes()
+              executables[name] = {"path": path, "sha256": hashlib.sha256(data).hexdigest()}
+          libc = subprocess.check_output(["sh-elf-gcc", "-print-file-name=libc.a"], text=True).strip()
+          if not pathlib.Path(libc).is_file():
+              raise SystemExit("SH-4 Newlib libc archive not found: " + libc)
+          manifest = {
+              "kos_commit": subprocess.check_output(["git", "-C", str(kos), "rev-parse", "HEAD"], text=True).strip(),
+              "toolchain_profile": "stable",
+              "target_triple": subprocess.check_output(["sh-elf-gcc", "-dumpmachine"], text=True).strip(),
+              "gcc_version": subprocess.check_output(["sh-elf-gcc", "-dumpfullversion", "-dumpversion"], text=True).strip(),
+              "binutils_version": subprocess.check_output(["sh-elf-as", "--version"], text=True).splitlines()[0],
+              "newlib_profile_version": profile_value("newlib_ver"),
+              "newlib_libc_archive": libc,
+              "newlib_libc_sha256": hashlib.sha256(pathlib.Path(libc).read_bytes()).hexdigest(),
+              "executables": executables
+          }
+          if manifest["gcc_version"] != profile_value("sh_gcc_ver"):
+              raise SystemExit("SH GCC version does not match pinned KOS stable profile")
+          if profile_value("sh_binutils_ver") not in manifest["binutils_version"]:
+              raise SystemExit("SH binutils version does not match pinned KOS stable profile")
+          out = pathlib.Path("build/dc-ml-11-r2/toolchain-manifest.json")
+          out.write_text(json.dumps(manifest, indent=2) + chr(10))
+          print(json.dumps(manifest, indent=2))
+          PY
+      - name: Build the pinned KallistiOS libraries
+        run: |
+          set -eo pipefail
+          source "$KOS_BASE/environ.sh"
+          set -u
+          make -C "$KOS_BASE" -j2 2>&1 | tee build/dc-ml-11-r2/kos-build.log
+          test -s "$KOS_BASE/lib/dreamcast/libkallisti.a"
+          sh-elf-ar t "$KOS_BASE/lib/dreamcast/libkallisti.a" > build/dc-ml-11-r2/kallisti-archive-members.txt
+          test -s build/dc-ml-11-r2/kallisti-archive-members.txt
+          sha256sum "$KOS_BASE/lib/dreamcast/libkallisti.a" | tee build/dc-ml-11-r2/libkallisti-sha256.txt
+      - name: Build pinned KallistiOS libraries
+        run: |
+          set -eo pipefail
+          source "$KOS_BASE/environ.sh"
+          set -u
+          export PATH="$KOS_CC_BASE/bin:$PATH"
+          make -C "$KOS_BASE" -j2 2>&1 | tee build/dc-ml-11-r2/kos-build.log
+          test -s "$KOS_BASE/lib/dreamcast/libkallisti.a"
+          sh-elf-ar t "$KOS_BASE/lib/dreamcast/libkallisti.a" > build/dc-ml-11-r2/kallisti-archive-members.txt
+          test -s build/dc-ml-11-r2/kallisti-archive-members.txt
+          sha256sum "$KOS_BASE/lib/dreamcast/libkallisti.a" | tee build/dc-ml-11-r2/libkallisti-sha256.txt
+      - name: Verify trained DCM1 bytes and compile the real KallistiOS application
+        run: |
+          set -eo pipefail
+          source "$KOS_BASE/environ.sh"
+          set -u
+          export PATH="$KOS_CC_BASE/bin:$PATH"
+          mkdir -p build/dc-ml-11-r2
+          cp build/dc-ml-11-trained-package/manifest.json build/dc-ml-11-r2/model-manifest.json
+          cp build/dc-ml-11-trained-package/model.dcm1 examples/dreamcast/logic-demo/model/demo.dcm1
+          python -m tools.logic.validate --model examples/dreamcast/logic-demo/model/demo.dcm1
+          python -c "import hashlib,json,pathlib; m=json.load(open('build/dc-ml-11-r2/model-manifest.json')); d=pathlib.Path('examples/dreamcast/logic-demo/model/demo.dcm1').read_bytes(); assert hashlib.sha256(d).hexdigest()==m['model']['sha256']; assert len(d)==m['model']['bytes']"
+          sha256sum examples/dreamcast/logic-demo/model/demo.dcm1 | tee build/dc-ml-11-r2/deployed-model-sha256.txt
+          test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
+          make -C examples/dreamcast/logic-demo clean
+          make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE" V=1 2>&1 | tee build/dc-ml-11-r2/build.log
+          cp examples/dreamcast/logic-demo/logic-demo.elf build/dc-ml-11-r2/
+          cp examples/dreamcast/logic-demo/logic-demo.map build/dc-ml-11-r2/
+          sh-elf-readelf -h build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/elf-header.txt
+          grep -Eq 'Machine:.*SuperH' build/dc-ml-11-r2/elf-header.txt
+          sh-elf-nm -u build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/unresolved-symbols.txt
+          test ! -s build/dc-ml-11-r2/unresolved-symbols.txt
+          sh-elf-size -A build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/sections.txt
+          sh-elf-size build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/size.txt
+          sh-elf-objdump -d build/dc-ml-11-r2/logic-demo.elf > build/dc-ml-11-r2/logic-demo.dis
+          mkdir -p build/dc-ml-11-r2/stack-usage
+          find examples/dreamcast/logic-demo src/ml -name '*.su' -print -exec cp --parents {} build/dc-ml-11-r2/stack-usage/ \;
+          sha256sum build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/elf-sha256.txt
+      - name: Generate measured static memory and stack report
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, re
+          root = pathlib.Path('build/dc-ml-11-r2')
+          sections = {}
+          for line in (root / 'sections.txt').read_text().splitlines():
+              fields = line.split()
+              if len(fields) >= 2 and fields[1].isdigit():
+                  sections[fields[0]] = int(fields[1])
+          su_files = list((root / 'stack-usage').rglob('*.su')) if (root / 'stack-usage').exists() else []
+          stack_records = []
+          for path in su_files:
+              for line in path.read_text(errors='replace').splitlines():
+                  fields = line.split('\t')
+                  if len(fields) >= 3 and fields[-2].isdigit():
+                      stack_records.append({'function': fields[0], 'bytes': int(fields[-2]), 'classification': fields[-1]})
+          report = {
+              'measurement_source': 'SH-4 ELF section table and GCC -fstack-usage output',
+              'elf_sections_bytes': sections,
+              'text_bytes': sections.get('.text', 0),
+              'rodata_bytes': sections.get('.rodata', 0),
+              'data_bytes': sections.get('.data', 0),
+              'bss_bytes': sections.get('.bss', 0),
+              'embedded_dcm1_bytes': (pathlib.Path('examples/dreamcast/logic-demo/model/demo.dcm1').stat().st_size),
+              'configured_static_workspace_bytes': 256,
+              'stack_usage_records': stack_records,
+              'max_reported_function_stack_bytes': max((x['bytes'] for x in stack_records), default=None),
+              'runtime_heap_and_kos_allocations': 'NOT MEASURED',
+              'peak_total_ram': 'NOT MEASURED',
+          }
+          (root / 'memory-report.json').write_text(json.dumps(report, indent=2) + '\n')
+          print(json.dumps(report, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dc-ml-11-r2-sh4-build
+          path: build/dc-ml-11-r2/
+          if-no-files-found: warn

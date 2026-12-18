@@ -1,0 +1,30 @@
+{
+  "format": "DC-ML-LOGIC-DATASET-1",
+  "input_width": 3,
+  "output_width": 2,
+  "metadata": {
+    "name": "and_xor_multi",
+    "description": "Two independent LUT3 outputs: A AND B, then A XOR B; C is intentionally unused."
+  },
+  "provenance": {
+    "kind": "synthetic",
+    "generator": "DC-ML-11 deterministic exhaustive Boolean truth-table fixture",
+    "external_source": null
+  },
+  "validation": {
+    "method": "exhaustive truth-table enumeration for both Boolean output functions",
+    "exhaustive": true,
+    "unique_input_vectors": true,
+    "sample_count": 8
+  },
+  "samples": [
+    {"input": [0, 0, 0], "output": [0, 0]},
+    {"input": [1, 0, 0], "output": [0, 1]},
+    {"input": [0, 1, 0], "output": [0, 1]},
+    {"input": [1, 1, 0], "output": [1, 0]},
+    {"input": [0, 0, 1], "output": [0, 0]},
+    {"input": [1, 0, 1], "output": [0, 1]},
+    {"input": [0, 1, 1], "output": [0, 1]},
+    {"input": [1, 1, 1], "output": [1, 0]}
+  ]
+}
