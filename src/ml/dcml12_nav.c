@@ -100,7 +100,7 @@ dcml12_nav_status dcml12_nav_init(dcml12_nav_state *state,
         }
     }
     if (attempts == width * width * 4u &&
-        (state->goal_x == state->x && state->goal_y == state->y ||
+        ((state->goal_x == state->x && state->goal_y == state->y) ||
          state->obstacles[(size_t)state->goal_y * width + (uint32_t)state->goal_x] != 0u)) {
         for (i = 0u; i < cells; ++i) {
             if (state->obstacles[i] == 0u &&
@@ -187,7 +187,7 @@ dcml12_nav_status dcml12_nav_reset(dcml12_nav_state *state)
     obstacles = state->obstacles;
     capacity = state->obstacle_capacity;
     reset_count = state->reset_count + 1u;
-    next_seed = state->seed + reset_count;
+    next_seed = state->seed + 1u;
     if (next_seed == 0u) {
         next_seed = UINT32_C(0x6d2b79f5);
     }
