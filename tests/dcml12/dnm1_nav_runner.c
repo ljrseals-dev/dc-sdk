@@ -17,6 +17,8 @@ int main(int argc, char **argv)
     float observation[DCML12_MODEL_INPUTS];
     uint32_t action;
     uint32_t i, step, successes = 0u, done_count = 0u;
+    int64_t total_reward_centi = 0;
+    uint64_t total_steps = 0u;
     FILE *file;
     size_t size;
     if (argc != 2) return 2;
@@ -40,13 +42,19 @@ int main(int argc, char **argv)
             if (dcml12_nav_observation(&envs[i], observation) != DCML12_NAV_OK ||
                 dcml12_model_predict(&model, observation, &action, NULL) != DCML12_MODEL_OK ||
                 dcml12_nav_step(&envs[i], action, &reward) != DCML12_NAV_OK) return 7;
+            total_reward_centi += reward;
             if (envs[i].done != 0u) {
                 ++done_count;
                 if (envs[i].success != 0u) ++successes;
             }
         }
     }
+    for (i = 0u; i < ENVS; ++i) total_steps += (uint64_t)envs[i].steps;
     (void)printf("C DNM1 navigation success: %u/%u\n",
                  (unsigned)successes, (unsigned)ENVS);
-    return successes >= 30u ? 0 : 8;
+    (void)printf("C DNM1 navigation total_reward_centi: %lld\n",
+                 (long long)total_reward_centi);
+    (void)printf("C DNM1 navigation total_steps: %llu\n",
+                 (unsigned long long)total_steps);
+    return (successes >= 30u && done_count == ENVS) ? 0 : 8;
 }
