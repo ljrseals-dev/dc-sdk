@@ -71,7 +71,7 @@ class PPOTrainer:
             if np.any(dones):
                 next_obs = env.reset(dones)
             observations = next_obs
-        _, _, last_values = self.policy._forward(observations)
+        _, _, _, _, last_values = self.policy._forward(observations)
         rewards = np.asarray(reward_rows, dtype=np.float64)
         values = np.asarray(value_rows, dtype=np.float64)
         dones = np.asarray(done_rows, dtype=np.bool_)
