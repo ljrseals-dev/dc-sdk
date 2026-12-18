@@ -23,14 +23,14 @@ def _grid(env, index, resolution, center_x, center_y, radius):
     if valid_y.any() and valid_x.any():
         agent_x, agent_y = int(env.x[index]), int(env.y[index])
         goal_x, goal_y = int(env.goal_x[index]), int(env.goal_y[index])
-        ax = int(np.argmin(np.abs(wx - agent_x)))
-        ay = int(np.argmin(np.abs(wy - agent_y)))
-        gx = int(np.argmin(np.abs(wx - goal_x)))
-        gy = int(np.argmin(np.abs(wy - goal_y)))
-        if valid_x[ax] and valid_y[ay]:
-            out[1, ay, ax] = 1.0
-        if valid_x[gx] and valid_y[gy]:
-            out[2, gy, gx] = 1.0
+        valid_x_ids = np.flatnonzero(valid_x)
+        valid_y_ids = np.flatnonzero(valid_y)
+        ax = int(valid_x_ids[np.argmin(np.abs(wx[valid_x_ids] - agent_x))])
+        ay = int(valid_y_ids[np.argmin(np.abs(wy[valid_y_ids] - agent_y))])
+        gx = int(valid_x_ids[np.argmin(np.abs(wx[valid_x_ids] - goal_x))])
+        gy = int(valid_y_ids[np.argmin(np.abs(wy[valid_y_ids] - goal_y))])
+        out[1, ay, ax] = 1.0
+        out[2, gy, gx] = 1.0
     return out
 
 
