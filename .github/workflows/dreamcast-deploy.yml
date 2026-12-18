@@ -1,524 +1,70 @@
 name: Dreamcast deployment and smoke-test checks
 on:
   push:
-    paths: [".github/workflows/dreamcast-deploy.yml",".github/workflows/dc-ml-12.yml",".gitmodules","SUBMODULES.lock","kos","setup.sh","scripts/**","deploy/**","test-runner/**","toolchain/dcload/**","toolchain/dc-chain/**","examples/hardware-smoke/**","examples/dreamcast/logic-demo/**","examples/dreamcast/dcml12-neural-demo/**","include/dc/ml/dcml12_*.h","src/ml/dcml12_*.c","tools/dcml12/**","tests/dcml12/**","docs/DREAMCAST-HARDWARE-TEST.md","docs/dc-ml/**","Makefile","README.md"]
+    paths:
+      - ".github/workflows/dreamcast-deploy.yml"
+      - "scripts/dcml12-build.sh"
+      - "toolchain/dc-chain/**"
+      - "kos"
+      - "SUBMODULES.lock"
+      - ".gitmodules"
+      - "examples/dreamcast/dcml12-neural-demo/**"
+      - "examples/dreamcast/logic-demo/**"
+      - "include/dc/ml/dcml12_*.h"
+      - "src/ml/dcml12_*.c"
+      - "tools/dcml12/**"
+      - "tests/dcml12/**"
+      - "docs/DREAMCAST-HARDWARE-TEST.md"
   pull_request:
-    paths: [".github/workflows/dreamcast-deploy.yml",".github/workflows/dc-ml-12.yml","toolchain/dc-chain/**","deploy/**","test-runner/**","toolchain/dcload/**","examples/hardware-smoke/**","examples/dreamcast/logic-demo/**","examples/dreamcast/dcml12-neural-demo/**","include/dc/ml/dcml12_*.h","src/ml/dcml12_*.c","tools/dcml12/**","tests/dcml12/**","docs/DREAMCAST-HARDWARE-TEST.md","docs/dc-ml/**","Makefile"]
+    paths:
+      - ".github/workflows/dreamcast-deploy.yml"
+      - "scripts/dcml12-build.sh"
+      - "toolchain/dc-chain/**"
+      - "kos"
+      - "SUBMODULES.lock"
+      - ".gitmodules"
+      - "examples/dreamcast/dcml12-neural-demo/**"
+      - "examples/dreamcast/logic-demo/**"
+      - "include/dc/ml/dcml12_*.h"
+      - "src/ml/dcml12_*.c"
+      - "tools/dcml12/**"
+      - "tests/dcml12/**"
+      - "docs/DREAMCAST-HARDWARE-TEST.md"
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: dreamcast-deploy-${{ github.repository }}-${{ github.head_ref || github.ref_name }}
+  group: dcml12-r6-3-${{ github.repository }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: false
 jobs:
-  offline-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  full-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - name: Verify pinned KallistiOS submodule
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          submodules: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Install pinned host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake perl autoconf automake libtool bison flex texinfo pkg-config libgmp-dev libmpfr-dev libmpc-dev zlib1g-dev libpng-dev xvfb xauth imagemagick libgl1 libvulkan1 libpulse0 libasound2t64 libx11-6 libxext6 libxrender1 libxcb1 libxrandr2
+          python -m pip install --disable-pip-version-check "numpy==2.2.6"
+      - name: Initialize and verify the pinned KallistiOS submodule
         run: |
           git submodule update --init --recursive -- kos
           test "$(git -C kos rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
-      - name: Install dc-tool host build dependencies
+      - name: Validate and execute the authoritative local build script
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libelf-dev
-      - name: Build pinned upstream dc-tool clients
-        run: make dc-tools
-      - name: Verify host client help entry points
-        run: |
-          build/dcload/bin/dc-tool-ip -h
-          build/dcload/bin/dc-tool-ser -h
-      - name: Install NumPy for DC-ML-12 training
-        run: python -m pip install --disable-pip-version-check "numpy>=1.24,<3"
-      - name: Compile Python sources
-        run: python -m compileall -q deploy test-runner tools/logic tools/dcml12 tests/dcml12
-      - name: Run DC-ML-12 unit tests
-        run: python -m unittest discover -s tests/dcml12 -v
-      - name: Run SHA-256 known-vector host tests
-        run: |
-          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I include tests/dcml12/test_sha256.c src/ml/dcml12_sha256.c -o build-dcml12-sha256-test
-          ./build-dcml12-sha256-test
-      - name: Run strict acceptance parser tests
-        run: python -m unittest discover -s tests/dcml12 -p 'test_acceptance_parser.py' -v
-      - name: Check shell script syntax
-        run: bash -n toolchain/dcload/build-tools.sh toolchain/dcload/build-loaders.sh toolchain/dc-chain/bootstrap-sh4.sh
-      - name: Run offline deployment and manifest tests
-        run: make test-deploy
-      - name: Validate and package the checked-in DC-ML-11 model
-        run: |
-          python -m tools.logic.validate --model examples/dreamcast/logic-demo/model/demo.dcm1
-          python -m tools.logic.package examples/dreamcast/logic-demo/model/demo.dcm1 --output build/dc-ml-11-package
-          python -m tools.logic.embed examples/dreamcast/logic-demo/model/demo.dcm1 --output build/dc-ml-11-embed.h
-          cmp examples/dreamcast/logic-demo/model/demo.dcm1 build/dc-ml-11-package/model.dcm1
-          python -c "import json; m=json.load(open('build/dc-ml-11-package/manifest.json')); assert m['model']['sha256']=='439e8834b78cb42ad299e70b9b6488becc052016b7ed9255db8b345dc50c2ac0'"
-      - name: Train and package a multi-output deployment model
-        run: |
-          python tools/logic/train.py --dataset datasets/logic/examples/and_xor_multi.json --epochs 100 --batch-size 32 --seed 42 --hidden-gates 0 --output build/dc-ml-11-trained.dcm1
-          python -m tools.logic.validate --model build/dc-ml-11-trained.dcm1
-          python -m tools.logic.package build/dc-ml-11-trained.dcm1 --dataset datasets/logic/examples/and_xor_multi.json --output build/dc-ml-11-trained-package
-          cmp build/dc-ml-11-trained.dcm1 build/dc-ml-11-trained-package/model.dcm1
-          python -c "import json; a=json.load(open('build/dc-ml-11-trained.dcm1.manifest.json')); b=json.load(open('build/dc-ml-11-trained-package/manifest.json')); assert a['model_sha256']==b['model']['sha256']; assert a['dataset_sha256']==b['dataset']['sha256']; assert b['deployment_policy']['retrain'] is False; assert a['topology']['gates']==2 and a['topology']['outputs']==2; assert a['training_metrics']['accuracy']==1.0; assert a['validation_metrics']['accuracy']==1.0; assert a['holdout_metrics']['accuracy']==1.0"
-      - name: Train and verify the DNM1 actor through host C11 navigation
-        run: |
-          set -euo pipefail
-          mkdir -p build/dc-ml-12-trained
-          python tools/dcml12/train.py --config tools/dcml12/configs/default.json --seed 42 > build/dc-ml-12-trained/training-report.json
-          python -m tools.dcml12.export.dnm1 checkpoints/latest.json build/dc-ml-12-trained/navigation.dnm1 > build/dc-ml-12-trained/dnm1-export.json
-          cc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I include tests/dcml12/dnm1_nav_runner.c src/ml/dcml12_nav.c src/ml/dcml12_model.c -lm -o build/dc-ml-12-trained/dnm1-nav-runner
-          build/dc-ml-12-trained/dnm1-nav-runner build/dc-ml-12-trained/navigation.dnm1 | tee build/dc-ml-12-trained/host-navigation.log
-          cc -std=c11 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -Wall -Wextra -Werror -pedantic -I include tests/dcml12/dnm1_nav_runner.c src/ml/dcml12_nav.c src/ml/dcml12_model.c -lm -o build/dc-ml-12-trained/dnm1-nav-runner-sanitized
-          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 build/dc-ml-12-trained/dnm1-nav-runner-sanitized build/dc-ml-12-trained/navigation.dnm1 | tee build/dc-ml-12-trained/host-navigation-sanitized.log
-          python - <<'PY'
-          import hashlib, json, pathlib, re, struct, zlib
-          root = pathlib.Path("build/dc-ml-12-trained")
-          report = json.loads((root / "training-report.json").read_text())
-          manifest = json.loads((root / "dnm1-export.json").read_text())
-          model = (root / "navigation.dnm1").read_bytes()
-          assert report["evaluation"]["successes"] >= 30, report["evaluation"]
-          assert len(model) == 1588, len(model)
-          assert manifest["bytes"] == len(model)
-          assert manifest["sha256"] == hashlib.sha256(model).hexdigest()
-          magic, version, arch, inputs, hidden, actions, quant, payload_bytes, crc, flags, reserved = struct.unpack_from("<4sHHHHHHIIII", model)
-          assert (magic, version, arch, inputs, hidden, actions, quant) == (b"DNM1", 1, 1, 6, 32, 5, 0)
-          assert payload_bytes == 1556 and len(model) == 32 + payload_bytes
-          assert (zlib.crc32(model[32:]) & 0xffffffff) == crc
-          assert flags == 0 and reserved == 0
-          runner = (root / "host-navigation.log").read_text()
-          match = re.search(r"C DNM1 navigation success: (\d+)/32", runner)
-          reward_match = re.search(r"C DNM1 navigation total_reward_centi: (-?\d+)", runner)
-          steps_match = re.search(r"C DNM1 navigation total_steps: (\d+)", runner)
-          assert match and int(match.group(1)) >= 30, runner
-          assert int(match.group(1)) == report["evaluation"]["successes"], (runner, report["evaluation"])
-          assert reward_match and abs(int(reward_match.group(1)) - round(report["evaluation"]["mean_return"] * 3200)) <= 1, (runner, report["evaluation"])
-          assert steps_match and int(steps_match.group(1)) == round(report["evaluation"]["mean_steps"] * 32), (runner, report["evaluation"])
-          print(json.dumps({"model_bytes": len(model), "model_sha256": manifest["sha256"],
-                            "python_successes": report["evaluation"]["successes"],
-                            "c11_successes": int(match.group(1)),
-                            "python_mean_return": report["evaluation"]["mean_return"],
-                            "c11_total_reward_centi": int(reward_match.group(1)),
-                            "python_mean_steps": report["evaluation"]["mean_steps"],
-                            "c11_total_steps": int(steps_match.group(1))}, indent=2))
-          PY
-          python -m tools.dcml12.export.embed build/dc-ml-12-trained/navigation.dnm1 --output build/dc-ml-12-trained/navigation_dnm1.h > build/dc-ml-12-trained/embed-report.json
-          sha256sum build/dc-ml-12-trained/navigation.dnm1 | tee build/dc-ml-12-trained/model-sha256.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dc-ml-12-trained-dnm1-package
-          path: build/dc-ml-12-trained/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dc-ml-11-trained-model-package
-          path: build/dc-ml-11-trained-package/
-  kos-compile:
-    needs: offline-tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    env:
-      KOS_BASE: ${{ github.workspace }}/kos
-      KOS_CC_BASE: /opt/toolchains/dc/sh-elf
-      DC_ARM_BASE: /opt/toolchains/dc/arm-eabi
-      DC_TOOLS_BASE: /opt/toolchains/dc/bin
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false, submodules: false}
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install NumPy for DNM1 header generation
-        run: python -m pip install --disable-pip-version-check "numpy>=1.24,<3"
-      - uses: actions/download-artifact@v4
-        with:
-          name: dc-ml-11-trained-model-package
-          path: build/dc-ml-11-trained-package
-      - uses: actions/download-artifact@v4
-        with:
-          name: dc-ml-12-trained-dnm1-package
-          path: build/dc-ml-12-trained
-      - name: Initialize the exact pinned KallistiOS source
-        run: |
-          git submodule update --init --recursive -- kos
-          test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
-      - name: Install reproducible SH-4 toolchain build prerequisites
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential bison flex gettext texinfo gawk libgmp-dev libmpfr-dev libmpc-dev libisl-dev zlib1g-dev libelf-dev libjpeg-dev libpng-dev libexpat1-dev libncurses-dev libreadline-dev wget curl git subversion python3
-          sudo mkdir -p "$KOS_CC_BASE" /opt/toolchains/dc/arm-eabi /opt/toolchains/dc/bin
-          sudo chown -R "$USER":"$USER" /opt/toolchains/dc
-      - name: Configure KallistiOS environment without an AICA toolchain dependency
-        run: |
-          cp "$KOS_BASE/doc/environ.sh.sample" "$KOS_BASE/environ.sh"
-          sed -i \
-            -e "s|^export KOS_BASE=.*|export KOS_BASE=\"$KOS_BASE\"|" \
-            -e "s|^export KOS_CC_BASE=.*|export KOS_CC_BASE=\"$KOS_CC_BASE\"|" \
-            -e "s|^export DC_ARM_BASE=.*|export DC_ARM_BASE=\"$DC_ARM_BASE\"|" \
-            -e "s|^export DC_TOOLS_BASE=.*|export DC_TOOLS_BASE=\"$DC_TOOLS_BASE\"|" \
-            "$KOS_BASE/environ.sh"
-          grep -E '^export (KOS_BASE|KOS_CC_BASE|DC_ARM_BASE|DC_TOOLS_BASE)=' "$KOS_BASE/environ.sh"
-      - uses: actions/cache@v4
-        with:
-          path: |
-            /opt/toolchains/dc/sh-elf
-            kos/utils/dc-chain
-          key: dc-chain-${{ runner.os }}-kos-b98aac9e9c4feccf896642d0986ff2d0e9e3d13a-stable-gcc13.2.0-binutils2.43-newlib4.3.0.20230120-v1
-      - name: Execute pinned SH-4 toolchain bootstrap
-        run: |
-          set -eo pipefail
-          source "$KOS_BASE/environ.sh"
-          set -u
-          JOBS=2 bash toolchain/dc-chain/bootstrap-sh4.sh 2>&1 | tee build-dc-chain-bootstrap.log
-          mkdir -p build/dc-ml-11-r2
-          cp build-dc-chain-bootstrap.log build/dc-ml-11-r2/
-          sh-elf-gcc -dumpfullversion -dumpversion | tee build/dc-ml-11-r2/gcc-version.txt
-          sh-elf-gcc -dumpmachine | tee build/dc-ml-11-r2/target-triplet.txt
-          sh-elf-as --version | head -n 1 | tee build/dc-ml-11-r2/binutils-version.txt
-          sh-elf-gcc -print-file-name=libc.a | tee build/dc-ml-11-r2/newlib-libc-path.txt
-          for tool in sh-elf-gcc sh-elf-g++ sh-elf-ld sh-elf-ar sh-elf-objcopy sh-elf-objdump sh-elf-readelf sh-elf-size sh-elf-nm sh-elf-as; do
-            command -v "$tool"
-            sha256sum "$(command -v "$tool")"
-          done | tee build/dc-ml-11-r2/toolchain-manifest.txt
-          python3 - <<'PY'
-          import hashlib, json, os, pathlib, shutil, subprocess
-          kos = pathlib.Path(os.environ["KOS_BASE"])
-          profile = (kos / "utils/dc-chain/profiles/profile.stable.mk").read_text()
-          def profile_value(key):
-              for line in profile.splitlines():
-                  if line.startswith(key + "="):
-                      return line.split("=", 1)[1].strip()
-              raise SystemExit("missing KOS stable profile key: " + key)
-          names = ["sh-elf-gcc", "sh-elf-g++", "sh-elf-ar", "sh-elf-objcopy", "sh-elf-objdump", "sh-elf-readelf", "sh-elf-size", "sh-elf-nm", "sh-elf-as"]
-          executables = {}
-          for name in names:
-              path = shutil.which(name)
-              if not path:
-                  raise SystemExit("missing SH-4 tool: " + name)
-              data = pathlib.Path(path).read_bytes()
-              executables[name] = {"path": path, "sha256": hashlib.sha256(data).hexdigest()}
-          libc = subprocess.check_output(["sh-elf-gcc", "-print-file-name=libc.a"], text=True).strip()
-          if not pathlib.Path(libc).is_file():
-              raise SystemExit("SH-4 Newlib libc archive not found: " + libc)
-          manifest = {
-              "kos_commit": subprocess.check_output(["git", "-C", str(kos), "rev-parse", "HEAD"], text=True).strip(),
-              "toolchain_profile": "stable",
-              "target_triple": subprocess.check_output(["sh-elf-gcc", "-dumpmachine"], text=True).strip(),
-              "gcc_version": subprocess.check_output(["sh-elf-gcc", "-dumpfullversion", "-dumpversion"], text=True).strip(),
-              "binutils_version": subprocess.check_output(["sh-elf-as", "--version"], text=True).splitlines()[0],
-              "newlib_profile_version": profile_value("newlib_ver"),
-              "newlib_libc_archive": libc,
-              "newlib_libc_sha256": hashlib.sha256(pathlib.Path(libc).read_bytes()).hexdigest(),
-              "executables": executables
-          }
-          if manifest["gcc_version"] != profile_value("sh_gcc_ver"):
-              raise SystemExit("SH GCC version does not match pinned KOS stable profile")
-          if profile_value("sh_binutils_ver") not in manifest["binutils_version"]:
-              raise SystemExit("SH binutils version does not match pinned KOS stable profile")
-          out = pathlib.Path("build/dc-ml-11-r2/toolchain-manifest.json")
-          out.write_text(json.dumps(manifest, indent=2) + chr(10))
-          print(json.dumps(manifest, indent=2))
-          PY
-      - name: Compile and inspect genuine SH-4 compiler smoke object
-        run: |
-          set -euo pipefail
-          mkdir -p build/dc-ml-12-r6-2/sh4-smoke-test
-          cat > build/dc-ml-12-r6-2/sh4-smoke-test/smoke.c <<'EOF'
-          #include <stdint.h>
-          volatile uint32_t dcml12_sh4_smoke_value = 0x12345678u;
-          uint32_t dcml12_sh4_smoke_test(uint32_t input)
-          {
-              return input ^ dcml12_sh4_smoke_value;
-          }
-          EOF
-          sh-elf-gcc -m4 -std=c11 -Wall -Wextra -Werror -c build/dc-ml-12-r6-2/sh4-smoke-test/smoke.c -o build/dc-ml-12-r6-2/sh4-smoke-test/smoke.o
-          sh-elf-readelf -h build/dc-ml-12-r6-2/sh4-smoke-test/smoke.o | tee build/dc-ml-12-r6-2/sh4-smoke-test/elf-header.txt
-          grep -Eq 'Machine:.*SuperH' build/dc-ml-12-r6-2/sh4-smoke-test/elf-header.txt
-          sh-elf-readelf -A build/dc-ml-12-r6-2/sh4-smoke-test/smoke.o | tee build/dc-ml-12-r6-2/sh4-smoke-test/abi.txt
-          sh-elf-objdump -d build/dc-ml-12-r6-2/sh4-smoke-test/smoke.o | tee build/dc-ml-12-r6-2/sh4-smoke-test/disassembly.txt
-          sha256sum build/dc-ml-12-r6-2/sh4-smoke-test/smoke.o | tee build/dc-ml-12-r6-2/sh4-smoke-test/object.sha256
-      - name: Build pinned KallistiOS libraries
-        run: |
-          set -eo pipefail
-          source "$KOS_BASE/environ.sh"
-          set -u
-          export PATH="$KOS_CC_BASE/bin:$PATH"
-          make -C "$KOS_BASE" -j2 2>&1 | tee build/dc-ml-11-r2/kos-build.log
-          test -s "$KOS_BASE/lib/dreamcast/libkallisti.a"
-          sh-elf-ar t "$KOS_BASE/lib/dreamcast/libkallisti.a" > build/dc-ml-11-r2/kallisti-archive-members.txt
-          test -s build/dc-ml-11-r2/kallisti-archive-members.txt
-          sha256sum "$KOS_BASE/lib/dreamcast/libkallisti.a" | tee build/dc-ml-11-r2/libkallisti-sha256.txt
-          sh-elf-nm -g --defined-only "$KOS_BASE/lib/dreamcast/libkallisti.a" > build/dc-ml-11-r2/kallisti-symbols.txt
-          sh-elf-nm -u "$KOS_BASE/lib/dreamcast/libkallisti.a" > build/dc-ml-11-r2/kallisti-undefined-symbols.txt
-          python3 - <<'PY'
-          import hashlib, json, os, pathlib
-          archive = pathlib.Path(os.environ["KOS_BASE"]) / "lib/dreamcast/libkallisti.a"
-          members = pathlib.Path("build/dc-ml-11-r2/kallisti-archive-members.txt").read_text().splitlines()
-          report = {"archive_bytes": archive.stat().st_size,
-                    "archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
-                    "member_count": len(members),
-                    "defined_symbol_lines": len(pathlib.Path("build/dc-ml-11-r2/kallisti-symbols.txt").read_text().splitlines()),
-                    "undefined_symbol_lines": len(pathlib.Path("build/dc-ml-11-r2/kallisti-undefined-symbols.txt").read_text().splitlines())}
-          pathlib.Path("build/dc-ml-11-r2/kos-archive-report.json").write_text(json.dumps(report, indent=2) + "\n")
-          print(json.dumps(report, indent=2))
-          PY
-      - name: Verify trained DCM1 bytes and compile the real KallistiOS application
-        run: |
-          set -eo pipefail
-          source "$KOS_BASE/environ.sh"
-          set -u
-          export PATH="$KOS_CC_BASE/bin:$PATH"
-          mkdir -p build/dc-ml-11-r2
-          cp build/dc-ml-11-trained-package/manifest.json build/dc-ml-11-r2/model-manifest.json
-          cp build/dc-ml-11-trained-package/model.dcm1 examples/dreamcast/logic-demo/model/demo.dcm1
-          python -m tools.logic.validate --model examples/dreamcast/logic-demo/model/demo.dcm1
-          python -c "import hashlib,json,pathlib; m=json.load(open('build/dc-ml-11-r2/model-manifest.json')); d=pathlib.Path('examples/dreamcast/logic-demo/model/demo.dcm1').read_bytes(); assert hashlib.sha256(d).hexdigest()==m['model']['sha256']; assert len(d)==m['model']['bytes']"
-          sha256sum examples/dreamcast/logic-demo/model/demo.dcm1 | tee build/dc-ml-11-r2/deployed-model-sha256.txt
-          test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
-          make -C examples/dreamcast/logic-demo clean
-          make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE" V=1 2>&1 | tee build/dc-ml-11-r2/build.log
-          cp examples/dreamcast/logic-demo/logic-demo.elf build/dc-ml-11-r2/
-          cp examples/dreamcast/logic-demo/logic-demo.map build/dc-ml-11-r2/
-          sh-elf-readelf -h build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/elf-header.txt
-          grep -Eq 'Machine:.*SuperH' build/dc-ml-11-r2/elf-header.txt
-          sh-elf-nm -u build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/unresolved-symbols.txt
-          test ! -s build/dc-ml-11-r2/unresolved-symbols.txt
-          sh-elf-size -A build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/sections.txt
-          sh-elf-size build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/size.txt
-          sh-elf-objdump -d build/dc-ml-11-r2/logic-demo.elf > build/dc-ml-11-r2/logic-demo.dis
-          mkdir -p build/dc-ml-11-r2/stack-usage
-          find examples/dreamcast/logic-demo src/ml -name '*.su' -print -exec cp --parents {} build/dc-ml-11-r2/stack-usage/ \;
-          sha256sum build/dc-ml-11-r2/logic-demo.elf | tee build/dc-ml-11-r2/elf-sha256.txt
-      - name: Build and inspect the DC-ML-12 SH-4 neural application
-        run: |
-          set -eo pipefail
-          source "$KOS_BASE/environ.sh"
-          set -u
-          export PATH="$KOS_CC_BASE/bin:$PATH"
-          mkdir -p build/dc-ml-12-r6-2/stack-usage
-          cp build/dc-ml-12-trained/dnm1-export.json build/dc-ml-12-r6-2/dnm1-export.json
-          mkdir -p build/dc-ml-12-r6-2/training
-          cp build/dc-ml-12-trained/training-report.json build/dc-ml-12-r6-2/training/
-          cp build/dc-ml-12-trained/dnm1-export.json build/dc-ml-12-r6-2/training/
-          cp build/dc-ml-12-trained/host-navigation.log build/dc-ml-12-r6-2/training/
-          cp build/dc-ml-12-trained/host-navigation-sanitized.log build/dc-ml-12-r6-2/training/
-          cp build/dc-ml-12-trained/model-sha256.txt build/dc-ml-12-r6-2/training/
-          mkdir -p examples/dreamcast/dcml12-neural-demo/model
-          cp build/dc-ml-12-trained/navigation.dnm1 examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1
-          cp build/dc-ml-12-trained/navigation.dnm1 build/dc-ml-12-r6-2/model.dnm1
-          sha256sum build/dc-ml-12-r6-2/model.dnm1 > build/dc-ml-12-r6-2/model.sha256
-          python3 - <<'PY'
-          import hashlib, json, pathlib
-          root = pathlib.Path("build/dc-ml-12-trained")
-          manifest = json.loads((root / "dnm1-export.json").read_text())
-          model = (root / "navigation.dnm1").read_bytes()
-          assert len(model) == manifest["bytes"]
-          assert hashlib.sha256(model).hexdigest() == manifest["sha256"]
-          assert hashlib.sha256(model).hexdigest() == "13f4516ea350fb8bdba290fd867f286d61ca0a62441f33753b8a07f7295a0b8d"
-          PY
-          test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a"
-          make -C examples/dreamcast/dcml12-neural-demo clean KOS_BASE="$KOS_BASE"
-          make -C examples/dreamcast/dcml12-neural-demo KOS_BASE="$KOS_BASE" V=1 2>&1 | tee build/dc-ml-12-r6-2/neural-build.log
-          cp examples/dreamcast/dcml12-neural-demo/dcml12-neural-demo.elf build/dc-ml-12-r6-2/
-          cp examples/dreamcast/dcml12-neural-demo/dcml12-neural-demo.map build/dc-ml-12-r6-2/
-          cp examples/dreamcast/dcml12-neural-demo/model/navigation_dnm1.h build/dc-ml-12-r6-2/
-          sh-elf-readelf -h build/dc-ml-12-r6-2/dcml12-neural-demo.elf | tee build/dc-ml-12-r6-2/elf-header.txt
-          grep -Eq 'Machine:.*SuperH' build/dc-ml-12-r6-2/elf-header.txt
-          sh-elf-readelf -S build/dc-ml-12-r6-2/dcml12-neural-demo.elf | tee build/dc-ml-12-r6-2/elf-sections.txt
-          sh-elf-nm -u build/dc-ml-12-r6-2/dcml12-neural-demo.elf | tee build/dc-ml-12-r6-2/unresolved-symbols.txt
-          test ! -s build/dc-ml-12-r6-2/unresolved-symbols.txt
-          sh-elf-size -A build/dc-ml-12-r6-2/dcml12-neural-demo.elf | tee build/dc-ml-12-r6-2/sections.txt
-          sh-elf-size build/dc-ml-12-r6-2/dcml12-neural-demo.elf | tee build/dc-ml-12-r6-2/size.txt
-          sh-elf-objdump -h build/dc-ml-12-r6-2/dcml12-neural-demo.elf | tee build/dc-ml-12-r6-2/objdump-sections.txt
-          sh-elf-objdump -d build/dc-ml-12-r6-2/dcml12-neural-demo.elf > build/dc-ml-12-r6-2/neural-demo.dis
-          find examples/dreamcast/dcml12-neural-demo src/ml -name '*.su' -print -exec cp --parents {} build/dc-ml-12-r6-2/stack-usage/ \;
-          sha256sum build/dc-ml-12-r6-2/dcml12-neural-demo.elf | tee build/dc-ml-12-r6-2/elf-sha256.txt
-          sha256sum examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1 | tee build/dc-ml-12-r6-2/model-sha256.txt
-          python3 - <<'PY'
-          import hashlib, json, pathlib, re
-          root = pathlib.Path("build/dc-ml-12-r6-2")
-          model = pathlib.Path("examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1").read_bytes()
-          header = (root / "navigation_dnm1.h").read_text()
-          array_source = header.split("};", 1)[0]
-          embedded = bytes(int(value, 16) for value in re.findall(r"0x([0-9a-fA-F]{2})", array_source))
-          assert embedded == model, "embedded DNM1 bytes differ from source model"
-          digest = hashlib.sha256(model).hexdigest()
-          assert digest in header, "embedded DNM1 SHA-256 metadata mismatch"
-          sections = {}
-          for line in (root / "sections.txt").read_text().splitlines():
-              fields = line.split()
-              if len(fields) >= 2 and fields[1].isdigit():
-                  sections[fields[0]] = int(fields[1])
-          stack_records = []
-          for path in (root / "stack-usage").rglob("*.su"):
-              for line in path.read_text(errors="replace").splitlines():
-                  fields = line.split("\t")
-                  if len(fields) >= 3 and fields[-2].isdigit():
-                      stack_records.append({"function": fields[0], "bytes": int(fields[-2]), "classification": fields[-1]})
-          report = {
-              "measurement_source": "SH-4 ELF section table and GCC -fstack-usage output",
-              "elf_bytes": (root / "dcml12-neural-demo.elf").stat().st_size,
-              "elf_sections_bytes": sections,
-              "text_bytes": sections.get(".text", 0),
-              "rodata_bytes": sections.get(".rodata", 0),
-              "data_bytes": sections.get(".data", 0),
-              "bss_bytes": sections.get(".bss", 0),
-              "embedded_dnm1_bytes": len(model),
-              "embedded_dnm1_sha256": digest,
-              "stack_usage_records": stack_records,
-              "max_reported_function_stack_bytes": max((item["bytes"] for item in stack_records), default=None),
-              "runtime_heap_and_kos_allocations": "NOT MEASURED",
-              "peak_total_ram": "NOT MEASURED",
-              "inference_latency": "target application runtime measurement; emulator/hardware execution required",
-              "environment_step_latency": "target application runtime measurement; emulator/hardware execution required",
-              "total_evaluation_time": "target application runtime measurement; emulator/hardware execution required"
-          }
-          (root / "memory-report.json").write_text(json.dumps(report, indent=2) + "\n")
-          print(json.dumps(report, indent=2))
-          PY
-      - name: Generate measured static memory and stack report
-        run: |
-          python3 - <<'PY'
-          import json, pathlib, re
-          root = pathlib.Path('build/dc-ml-11-r2')
-          sections = {}
-          for line in (root / 'sections.txt').read_text().splitlines():
-              fields = line.split()
-              if len(fields) >= 2 and fields[1].isdigit():
-                  sections[fields[0]] = int(fields[1])
-          su_files = list((root / 'stack-usage').rglob('*.su')) if (root / 'stack-usage').exists() else []
-          stack_records = []
-          for path in su_files:
-              for line in path.read_text(errors='replace').splitlines():
-                  fields = line.split('\t')
-                  if len(fields) >= 3 and fields[-2].isdigit():
-                      stack_records.append({'function': fields[0], 'bytes': int(fields[-2]), 'classification': fields[-1]})
-          report = {
-              'measurement_source': 'SH-4 ELF section table and GCC -fstack-usage output',
-              'elf_sections_bytes': sections,
-              'text_bytes': sections.get('.text', 0),
-              'rodata_bytes': sections.get('.rodata', 0),
-              'data_bytes': sections.get('.data', 0),
-              'bss_bytes': sections.get('.bss', 0),
-              'embedded_dcm1_bytes': (pathlib.Path('examples/dreamcast/logic-demo/model/demo.dcm1').stat().st_size),
-              'configured_static_workspace_bytes': 256,
-              'stack_usage_records': stack_records,
-              'max_reported_function_stack_bytes': max((x['bytes'] for x in stack_records), default=None),
-              'runtime_heap_and_kos_allocations': 'NOT MEASURED',
-              'peak_total_ram': 'NOT MEASURED',
-          }
-          (root / 'memory-report.json').write_text(json.dumps(report, indent=2) + '\n')
-          print(json.dumps(report, indent=2))
-          PY
-      - uses: actions/upload-artifact@v4
+          bash -n scripts/dcml12-build.sh toolchain/dc-chain/bootstrap-sh4.sh
+          ./scripts/dcml12-build.sh --help
+          ./scripts/dcml12-build.sh --full --jobs 2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: dc-ml-12-r6-2-sh4-build
-          path: |
-            build/dc-ml-11-r2/
-            build/dc-ml-12-r6-2/
-          if-no-files-found: warn
-  flycast-acceptance:
-    needs: kos-compile
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false, submodules: false}
-      - name: Install Flycast headless runtime dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb xauth imagemagick
-      - uses: actions/download-artifact@v4
-        with:
-          name: dc-ml-12-r6-2-sh4-build
-          path: artifacts/sh4-build
-      - name: Verify official Flycast v2.7 and locate neural ELF
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts/dcml12-neural-demo
-          curl -fL --retry 3 https://github.com/flyinghead/flycast/releases/download/v2.7/flycast-x86_64-2.7.AppImage -o Flycast.AppImage
-          echo "5b9f8a636a6acb8446bc78fe96650d8cb8233ac9f8ce69665dab3f39a1cbaae1  Flycast.AppImage" | sha256sum -c -
-          chmod +x Flycast.AppImage
-          find artifacts/sh4-build -name dcml12-neural-demo.elf -print -quit | grep . > artifacts/dcml12-neural-demo/elf-path.txt
-          cp "$(cat artifacts/dcml12-neural-demo/elf-path.txt)" artifacts/dcml12-neural-demo/neural-demo.elf
-          find artifacts/sh4-build -name logic-demo.elf -print -quit | grep . > artifacts/dcml12-neural-demo/baseline-elf-path.txt
-          cp "$(cat artifacts/dcml12-neural-demo/baseline-elf-path.txt)" artifacts/dcml12-neural-demo/original-demo.elf
-          sha256sum artifacts/dcml12-neural-demo/neural-demo.elf > artifacts/dcml12-neural-demo/neural-demo.elf.sha256
-          sha256sum artifacts/dcml12-neural-demo/original-demo.elf > artifacts/dcml12-neural-demo/original-demo.elf.sha256
-          printf '%s\n' 'Flycast v2.7' > artifacts/dcml12-neural-demo/flycast-version.txt
-          sha256sum Flycast.AppImage > artifacts/dcml12-neural-demo/flycast.sha256
-          find artifacts/sh4-build -name model.dnm1 -print -quit | grep . > artifacts/dcml12-neural-demo/model-path.txt
-          cp "$(cat artifacts/dcml12-neural-demo/model-path.txt)" artifacts/dcml12-neural-demo/model.dnm1
-          find artifacts/sh4-build -name model.sha256 -print -quit | grep . > artifacts/dcml12-neural-demo/model-sha256-path.txt
-          cp "$(cat artifacts/dcml12-neural-demo/model-sha256-path.txt)" artifacts/dcml12-neural-demo/model.sha256
-      - name: Boot neural ELF in Flycast and capture SCIF, emulator log, and screenshot
-        run: |
-          set -euo pipefail
-          xvfb-run -a bash -c '
-            set +e
-            APPIMAGE_EXTRACT_AND_RUN=1 timeout --signal=INT --kill-after=10 120 "$1" -config Debug:SerialConsoleEnabled=yes "$2" > "$3" 2>&1
-            rc=$?
-            import -window root "$4" >/dev/null 2>&1
-            echo "$rc" > "$5"
-            exit 0
-          ' _ "$PWD/Flycast.AppImage" "$PWD/artifacts/dcml12-neural-demo/neural-demo.elf" "$PWD/artifacts/dcml12-neural-demo/emulator.log" "$PWD/artifacts/dcml12-neural-demo/screenshot.png" "$PWD/artifacts/dcml12-neural-demo/emulator.exit"
-          test -s artifacts/dcml12-neural-demo/emulator.log
-          test -s artifacts/dcml12-neural-demo/screenshot.png
-          grep -E '^(DC-ML-12-R6.2|KallistiOS initialized:|SH-4 application initialized:|SCIF serial output:|DNM1 validation:|DNM1 SHA-256:|Neural inference:|Evaluation environments:|Completed episodes:|Successful episodes:|Failed episodes:|Success percentage:|Total reward centi:|Mean reward centi:|Mean episode length:|Inference calls:|Environment transitions:|Evaluation duration:|Inference latency (mean|median|min/max|stddev):|Environment step latency (mean|median|min/max|stddev):|DC-ML-12 ACCEPTANCE:)' artifacts/dcml12-neural-demo/emulator.log > artifacts/dcml12-neural-demo/serial.log || true
-          test -s artifacts/dcml12-neural-demo/serial.log
-          python tools/dcml12/acceptance_parser.py --serial artifacts/dcml12-neural-demo/serial.log --emulator-log artifacts/dcml12-neural-demo/emulator.log --exit-code "$(cat artifacts/dcml12-neural-demo/emulator.exit)" --screenshot artifacts/dcml12-neural-demo/screenshot.png --elf artifacts/dcml12-neural-demo/neural-demo.elf --flycast-version-file artifacts/dcml12-neural-demo/flycast-version.txt --flycast-sha256-file artifacts/dcml12-neural-demo/flycast.sha256 --model-sha256-file artifacts/dcml12-neural-demo/model.sha256 --output artifacts/dcml12-neural-demo/acceptance-report.json
-      - name: Build deployment manifest and SHA256SUMS
-        if: always()
-        run: |
-          python3 - <<'PY'
-          import hashlib, json, os, pathlib
-          root = pathlib.Path("artifacts")
-          root.mkdir(parents=True, exist_ok=True)
-          checklist = pathlib.Path("docs/DREAMCAST-HARDWARE-TEST.md")
-          if checklist.is_file():
-              (root / "hardware-checklist.md").write_text(checklist.read_text())
-          files = [p for p in root.rglob("*") if p.is_file()]
-          sums = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
-          acceptance_path = root / "dcml12-neural-demo/acceptance-report.json"
-          acceptance = json.loads(acceptance_path.read_text()) if acceptance_path.is_file() else {"acceptance": "NOT RUN"}
-          toolchain_path = root / "sh4-build/build/dc-ml-11-r2/toolchain-manifest.json"
-          toolchain = json.loads(toolchain_path.read_text()) if toolchain_path.is_file() else {}
-          model_path = root / "dcml12-neural-demo/model.sha256"
-          model_hash = model_path.read_text().split()[0] if model_path.is_file() else "NOT MEASURED"
-          elf_path = root / "dcml12-neural-demo/neural-demo.elf.sha256"
-          elf_hash = elf_path.read_text().split()[0] if elf_path.is_file() else "NOT MEASURED"
-          flycast_path = root / "dcml12-neural-demo/flycast.sha256"
-          flycast_hash = flycast_path.read_text().split()[0] if flycast_path.is_file() else "NOT MEASURED"
-          (root / "deployment-manifest.json").write_text(json.dumps({
-              "milestone": "DC-ML-12-R6.2",
-              "source_commit": os.environ.get("GITHUB_SHA"),
-              "base_commit": "b416709029274d089f09959502c8c863e0d7bb3e",
-              "feature_branch": os.environ.get("GITHUB_REF_NAME"),
-              "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
-              "compiler_versions": {
-                  "gcc": toolchain.get("gcc_version", "NOT MEASURED"),
-                  "binutils": toolchain.get("binutils_version", "NOT MEASURED"),
-                  "newlib": toolchain.get("newlib_profile_version", "NOT MEASURED"),
-                  "target": toolchain.get("target_triple", "NOT MEASURED")
-              },
-              "kallistiOS_revision": "b98aac9e9c4feccf896642d0986ff2d0e9e3d13a",
-              "model_sha256": model_hash,
-              "neural_elf_sha256": elf_hash,
-              "flycast_version": "v2.7",
-              "flycast_sha256": flycast_hash,
-              "acceptance_status": acceptance.get("acceptance", "NOT RUN"),
-              "physical_hardware_acceptance": "BLOCKED — physical Dreamcast hardware not available for acceptance testing",
-              "checksums": sums
-          }, indent=2) + "\n")
-          with (root / "SHA256SUMS").open("w") as stream:
-              for path, digest in sums.items():
-                  stream.write(f"{digest}  {path}\n")
-          PY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: dc-ml-12-r6-2-deployment-evidence
+          name: dc-ml-12-r6-3-build-evidence
           path: artifacts/
           if-no-files-found: warn
