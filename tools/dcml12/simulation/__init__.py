@@ -1,3 +1,3 @@
-from .env import NavigationBatch
+from .env import NavigationBatch\nfrom .multi_agent import MultiAgentNavigationBatch
 
-__all__ = ["NavigationBatch"]
+__all__ = ["NavigationBatch", "MultiAgentNavigationBatch"]
