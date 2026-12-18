@@ -30,7 +30,7 @@ The host C test covers deterministic initialization, batch stepping, reset, obse
 
 Position, step count, and done state must match exactly. C reward cents and Python float32 rewards are compared with a one-cent tolerance.
 
-This verifies the deterministic transition kernel, not full initialization parity: Python currently uses PCG64 while the C backend uses xorshift32. Full PRNG and reset sequence equivalence remains outstanding.
+Python and C now use the same xorshift32 state transition, row-major obstacle generation, modulo-based coordinate selection, seed normalization, bounded goal selection, and reset seed progression. The parity test compares the initial positions, objective, PRNG state, obstacle map, every transition, and the post-reset state for the same seed and configuration. The current executable fixture covers one environment; cross-language multi-environment batch initialization and multi-agent placement parity remain outstanding.
 
 ## Verification
 
