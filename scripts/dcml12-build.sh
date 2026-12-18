@@ -52,11 +52,11 @@ deps() {
  for x in bash git make gcc cc python3 perl autoconf automake libtoolize bison flex makeinfo sha256sum; do
   if has "$x"; then echo "FOUND $x: $(command -v "$x")"; else echo "MISSING $x"; missing=1; fi
  done
- for x in gmp mpfr mpc zlib libpng; do
+ for x in gmp mpfr zlib libpng; do
   if has pkg-config && pkg-config --exists "$x"; then echo "FOUND $x $(pkg-config --modversion "$x")"; else echo "MISSING/UNVERIFIED $x"; missing=1; fi
  done
  python3 -c "import numpy" || { echo "MISSING Python NumPy"; missing=1; }
- for x in png.h zlib.h; do
+ for x in png.h zlib.h gmp.h mpfr.h mpc.h; do
   if printf '#include <%s>\n' "$x" | cc -x c -fsyntax-only - >/dev/null 2>&1; then echo "FOUND $x"; else echo "MISSING $x"; missing=1; fi
  done
  if test "$SKIP_EMULATOR" = 1; then echo "Xvfb check NOT RUN (--skip-emulator)"; elif has Xvfb || test -n "$(printenv DISPLAY || echo '')"; then echo "FOUND Xvfb/display"; else echo "MISSING Xvfb/display"; missing=1; fi
