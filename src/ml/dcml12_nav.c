@@ -268,13 +268,20 @@ static uint32_t dcml12_read32(const uint8_t *p)
            ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static uint32_t dcml12_crc32(const uint8_t *data, size_t size)
+static uint32_t dcml12_crc32_parts(const uint8_t *first, size_t first_size,
+                                        const uint8_t *second, size_t second_size)
 {
     uint32_t crc = UINT32_C(0xffffffff);
     size_t i;
     unsigned bit;
-    for (i = 0u; i < size; ++i) {
-        crc ^= data[i];
+    for (i = 0u; i < first_size; ++i) {
+        crc ^= first[i];
+        for (bit = 0u; bit < 8u; ++bit) {
+            crc = (crc >> 1) ^ ((crc & 1u) ? UINT32_C(0xedb88320) : 0u);
+        }
+    }
+    for (i = 0u; i < second_size; ++i) {
+        crc ^= second[i];
         for (bit = 0u; bit < 8u; ++bit) {
             crc = (crc >> 1) ^ ((crc & 1u) ? UINT32_C(0xedb88320) : 0u);
         }
@@ -336,7 +343,7 @@ dcml12_nav_status dcml12_nav_serialize(const dcml12_nav_state *state,
     dcml12_write32(output + 56u, (uint32_t)payload_size);
     memcpy(output + DCML12_NAV_WIRE_HEADER, state->obstacles, payload_size);
     dcml12_write32(output + 60u,
-                   dcml12_crc32(output + DCML12_NAV_WIRE_HEADER, payload_size));
+                   dcml12_crc32_parts(output, 60u, output + DCML12_NAV_WIRE_HEADER, payload_size));
     *written = required;
     return DCML12_NAV_OK;
 }
@@ -375,7 +382,7 @@ dcml12_nav_status dcml12_nav_deserialize(dcml12_nav_state *state,
     if (expected > obstacle_capacity) {
         return DCML12_NAV_BUFFER_TOO_SMALL;
     }
-    if (dcml12_crc32(input + DCML12_NAV_WIRE_HEADER, expected) !=
+    if (dcml12_crc32_parts(input, 60u, input + DCML12_NAV_WIRE_HEADER, expected) !=
         dcml12_read32(input + 60u)) {
         return DCML12_NAV_INVALID_STATE;
     }
