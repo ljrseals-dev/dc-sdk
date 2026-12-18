@@ -153,6 +153,16 @@ sanitize() {
 evaluate() {
  test -s "$ART/training/dnm1-nav-runner" || tests
  "$ART/training/dnm1-nav-runner" "$ART/dcml12-neural-demo/model.dnm1" | tee "$ART/training/host-navigation.log"
+ python3 tools/dcml12/train.py --config tools/dcml12/configs/default.json --evaluate --resume checkpoints/latest.json > "$ART/training/python-evaluation.json"
+ python3 - "$ART/training/host-navigation.log" "$ART/training/training-report.json" "$ART/training/python-evaluation.json" <<\x27PY\x27
+import json,pathlib,re,sys
+c=pathlib.Path(sys.argv[1]).read_text(); report=json.loads(pathlib.Path(sys.argv[2]).read_text());
+match=re.search(r"C DNM1 navigation success: (\\d+)/32",c)
+assert match and int(match.group(1)) >= 30, c
+assert report["evaluation"]["successes"] >= 30, report["evaluation"]
+assert int(match.group(1)) == report["evaluation"]["successes"], (match.group(1),report["evaluation"])
+print("Python/C11 deterministic navigation success parity verified:",match.group(1)+"/32")
+PY
 }
 emulate() {
  test "$OFFLINE" = 0 || { echo "offline mode blocks Flycast download"; return 125; }
