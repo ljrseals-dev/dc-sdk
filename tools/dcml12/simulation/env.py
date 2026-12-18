@@ -34,6 +34,7 @@ class NavigationBatch:
         self.goal_y = np.zeros(count, dtype=np.int32)
         self.steps = np.zeros(count, dtype=np.int32)
         self.done = np.zeros(count, dtype=np.bool_)
+        self.success = np.zeros(count, dtype=np.bool_)
         self.episode_return = np.zeros(count, dtype=np.float32)
         self.obstacles = np.zeros((count, width, width), dtype=np.bool_)
         for i in range(count):
@@ -51,6 +52,7 @@ class NavigationBatch:
         self.goal_x[i], self.goal_y[i] = gx, gy
         self.steps[i] = 0
         self.done[i] = False
+        self.success[i] = False
         self.episode_return[i] = 0.0
 
     def reset(self, mask=None):
@@ -96,6 +98,7 @@ class NavigationBatch:
             self.steps[i] += 1
             if self.x[i] == self.goal_x[i] and self.y[i] == self.goal_y[i]:
                 rewards[i] += 1.0
+                self.success[i] = True
                 self.done[i] = True
             elif self.steps[i] >= self.max_steps:
                 rewards[i] -= 0.1
@@ -113,7 +116,7 @@ class NavigationBatch:
             "x": self.x.tolist(), "y": self.y.tolist(),
             "goal_x": self.goal_x.tolist(), "goal_y": self.goal_y.tolist(),
             "steps": self.steps.tolist(), "done": self.done.astype(int).tolist(),
-            "episode_return": self.episode_return.tolist(),
+            "success": self.success.astype(int).tolist(), "episode_return": self.episode_return.tolist(),
             "obstacles": self.obstacles.astype(int).tolist(),
             "rng_states": [copy.deepcopy(r.bit_generator.state) for r in self.rngs],
         }
@@ -123,7 +126,7 @@ class NavigationBatch:
             raise ValueError("simulator checkpoint dimensions do not match")
         for name, dtype in (("x", np.int32), ("y", np.int32),
                             ("goal_x", np.int32), ("goal_y", np.int32),
-                            ("steps", np.int32), ("done", np.bool_),
+                            ("steps", np.int32), ("done", np.bool_), ("success", np.bool_),
                             ("episode_return", np.float32)):
             value = np.asarray(state[name], dtype=dtype)
             if value.shape != (self.count,):
