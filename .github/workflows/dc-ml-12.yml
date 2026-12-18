@@ -13,6 +13,9 @@ on:
       - ".github/workflows/dc-ml-12.yml"
       - "tools/dcml12/**"
       - "tests/dcml12/**"
+      - "include/dc/ml/dcml12_*.h"
+      - "src/ml/dcml12_*.c"
+      - "docs/DC-ML-12-*.md"
   workflow_dispatch:
 permissions:
   contents: read
