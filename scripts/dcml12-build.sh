@@ -40,7 +40,7 @@ trap 'rc=$?; if (( rc != 0 )); then write_report; fi' EXIT
 record() { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" >> "$ART/stages.tsv"; }
 stage() {
  id=$1; name=$2; shift 2; CURRENT_STAGE=$id-$name; start=$(date +%s); log "START $CURRENT_STAGE"
- if "$@" > "$LOG/$id.log" 2>&1; then rc=0; status=PASSED; else rc=$?; status=FAILED; FAILED=1; fi
+ if "$@" > "$LOG/$id.log" 2>&1; then rc=0; status=PASSED; else rc=$?; if test "$rc" = 125; then status=BLOCKED; BLOCKED=1; else status=FAILED; FAILED=1; fi; fi
  cat "$LOG/$id.log"; elapsed=$(( $(date +%s)-start )); record "$id" "$name" "$status" "$rc" "$elapsed"; log "$status $CURRENT_STAGE"
  return "$rc"
 }
@@ -59,9 +59,10 @@ deps() {
  for x in png.h zlib.h; do
   if printf '#include <%s>\n' "$x" | cc -x c -fsyntax-only - >/dev/null 2>&1; then echo "FOUND $x"; else echo "MISSING $x"; missing=1; fi
  done
- if has Xvfb || test -n "$(printenv DISPLAY || echo '')"; then echo "FOUND Xvfb/display"; else echo "MISSING Xvfb/display"; missing=1; fi
+ if test "$SKIP_EMULATOR" = 1; then echo "Xvfb check NOT RUN (--skip-emulator)"; elif has Xvfb || test -n "$(printenv DISPLAY || echo '')"; then echo "FOUND Xvfb/display"; else echo "MISSING Xvfb/display"; missing=1; fi
  printf '{"missing_or_unverified":%s,"checked_at":"%s"}\n' "$missing" "$(date -u +%FT%TZ)" > "$ART/toolchain/dependency-report.json"
- return "$missing"
+ if test "$missing" = 1; then return 125; fi
+ return 0
 }
 install_deps() {
  test "$OFFLINE" = 0 || { echo "offline prohibits installation"; return 2; }
