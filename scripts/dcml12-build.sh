@@ -55,6 +55,7 @@ deps() {
  for x in gmp mpfr mpc zlib libpng; do
   if has pkg-config && pkg-config --exists "$x"; then echo "FOUND $x $(pkg-config --modversion "$x")"; else echo "MISSING/UNVERIFIED $x"; missing=1; fi
  done
+ python3 -c "import numpy" || { echo "MISSING Python NumPy"; missing=1; }
  for x in png.h zlib.h; do
   if printf '#include <%s>\n' "$x" | cc -x c -fsyntax-only - >/dev/null 2>&1; then echo "FOUND $x"; else echo "MISSING $x"; missing=1; fi
  done
@@ -113,6 +114,8 @@ original_build() {
  sh-elf-nm -u "$ART/original-demo/original-demo.elf" > "$ART/original-demo/undefined-symbols.txt"; test ! -s "$ART/original-demo/undefined-symbols.txt"; sha256sum "$ART/original-demo/original-demo.elf" > "$ART/original-demo/elf.sha256"
 }
 model_export() {
+ mkdir -p checkpoints
+ python3 tools/dcml12/train.py --config tools/dcml12/configs/default.json --seed 42 > "$ART/training/training-report.json"
  python3 -m tools.dcml12.export.dnm1 checkpoints/latest.json "$ART/dcml12-neural-demo/model.dnm1" > "$ART/training/dnm1-export.json"
  python3 - "$ART/dcml12-neural-demo/model.dnm1" "$MODEL_SHA" <<'PY'
 import hashlib,pathlib,struct,sys,zlib
@@ -141,7 +144,10 @@ tests() {
 sanitize() {
  cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=address -fno-omit-frame-pointer -I include tests/dcml12/dnm1_nav_runner.c src/ml/dcml12_nav.c src/ml/dcml12_model.c -lm -o "$ART/training/dnm1-nav-asan"
  cc -std=c11 -O1 -g -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-omit-frame-pointer -I include tests/dcml12/dnm1_nav_runner.c src/ml/dcml12_nav.c src/ml/dcml12_model.c -lm -o "$ART/training/dnm1-nav-ubsan"
- echo "Host-only sanitizer binaries compiled; not SH-4 sanitizer results."
+ test -s "$ART/dcml12-neural-demo/model.dnm1"
+ ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 "$ART/training/dnm1-nav-asan" "$ART/dcml12-neural-demo/model.dnm1" > "$ART/training/asan.log"
+ UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 "$ART/training/dnm1-nav-ubsan" "$ART/dcml12-neural-demo/model.dnm1" > "$ART/training/ubsan.log"
+ echo "Host ASan and UBSan executions passed; these are not SH-4 sanitizer results."
 }
 evaluate() {
  test -s "$ART/training/dnm1-nav-runner" || tests
@@ -177,8 +183,8 @@ full() {
  stage 03 dependency-preflight deps || ok=0
  stage 04 submodule-verification submodule_verify || ok=0
  if test "$ok" = 1; then stage 05 host-tests tests || ok=0; else blocked 05 host-tests; fi
- if test "$ok" = 1; then stage 06 host-sanitizers sanitize || ok=0; else blocked 06 host-sanitizers; fi
- if test "$ok" = 1; then stage 07 dnm1-export-integrity model_export || ok=0; else blocked 07 dnm1-export-integrity; fi
+ if test "$ok" = 1; then stage 06 dnm1-export-integrity model_export || ok=0; else blocked 06 dnm1-export-integrity; fi
+ if test "$ok" = 1; then stage 07 host-sanitizers sanitize || ok=0; else blocked 07 host-sanitizers; fi
  if test "$ok" = 1; then stage 08 sh4-toolchain-smoke bootstrap || ok=0; else blocked 08 sh4-toolchain-smoke; fi
  if test "$ok" = 1; then stage 09 kallistiOS-build kos_build || ok=0; else blocked 09 kallistiOS-build; fi
  if test "$ok" = 1; then stage 10 original-elf-build original_build || ok=0; else blocked 10 original-elf-build; fi
