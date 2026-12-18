@@ -69,8 +69,8 @@ def _evaluate(policy, config, seed, episodes=32):
             break
     return {
         "episodes": episodes,
-        "successes": int(np.sum(env.episode_return > 0.0)),
-        "success_rate": float(np.mean(env.episode_return > 0.0)),
+        "successes": int(np.sum(env.success)),
+        "success_rate": float(np.mean(env.success)),
         "mean_return": float(np.mean(env.episode_return)),
         "mean_steps": float(np.mean(env.steps)),
     }
