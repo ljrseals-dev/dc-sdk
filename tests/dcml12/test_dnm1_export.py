@@ -22,16 +22,21 @@ class DNM1ExportTests(unittest.TestCase):
             raise unittest.SkipTest("C11 compiler unavailable")
         cls.temp = tempfile.TemporaryDirectory()
         cls.runner = Path(cls.temp.name) / "dnm1-runner"
-        command = [
-            compiler, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+        cls.sanitized_runner = Path(cls.temp.name) / "dnm1-runner-sanitized"
+        sources = [
+            "-std=c11", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
             "-pedantic", "-I", str(ROOT / "include"),
             str(ROOT / "tests/dcml12/dnm1_runner.c"),
-            str(ROOT / "src/ml/dcml12_model.c"),
-            "-lm", "-o", str(cls.runner),
+            str(ROOT / "src/ml/dcml12_model.c"), "-lm",
         ]
-        built = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
-        if built.returncode != 0:
-            raise RuntimeError(built.stdout + built.stderr)
+        for output, sanitizer_flags in (
+            (cls.runner, []),
+            (cls.sanitized_runner, ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]),
+        ):
+            built = subprocess.run([compiler, *sources, *sanitizer_flags, "-o", str(output)],
+                                   cwd=ROOT, capture_output=True, text=True)
+            if built.returncode != 0:
+                raise RuntimeError(built.stdout + built.stderr)
 
     @classmethod
     def tearDownClass(cls):
@@ -61,11 +66,12 @@ class DNM1ExportTests(unittest.TestCase):
             result = export_checkpoint(checkpoint, model_path)
             self.assertEqual(result["format"], "DNM1")
             self.assertEqual(model_path.read_bytes(), encoded)
-            run = subprocess.run([str(self.runner), str(model_path)],
-                                 cwd=ROOT, capture_output=True, text=True)
-            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
-            action = int(run.stdout.split()[0])
-            self.assertEqual(action, 3)
+            for runner in (self.runner, self.sanitized_runner):
+                run = subprocess.run([str(runner), str(model_path)],
+                                     cwd=ROOT, capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+                action = int(run.stdout.split()[0])
+                self.assertEqual(action, 3)
 
     def test_corrupt_payload_rejected_by_c_loader(self):
         policy_state = self._policy_state()
@@ -74,9 +80,10 @@ class DNM1ExportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             model_path = Path(directory) / "bad.dnm1"
             model_path.write_bytes(encoded)
-            run = subprocess.run([str(self.runner), str(model_path)],
-                                 cwd=ROOT, capture_output=True, text=True)
-            self.assertNotEqual(run.returncode, 0)
+            for runner in (self.runner, self.sanitized_runner):
+                run = subprocess.run([str(runner), str(model_path)],
+                                     cwd=ROOT, capture_output=True, text=True)
+                self.assertNotEqual(run.returncode, 0)
 
 
 if __name__ == "__main__":
