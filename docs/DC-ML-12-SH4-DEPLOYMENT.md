@@ -1,6 +1,6 @@
 # DC-ML-12 SH-4 deployment status
 
-The portable C11 navigation backend is host-tested and uses caller-owned obstacle storage, bounded dimensions, explicit status codes, and no heap allocation. It is not yet integrated into the Dreamcast application.
+The portable C11 navigation backend is host-tested and uses caller-owned obstacle storage, bounded dimensions, explicit status codes, batch stepping, CRC-protected serialization, and no heap allocation. It is not yet integrated into the Dreamcast application.
 
 The current DCM1 v1 architecture 1 reader is a Boolean LUT3 DAG reader. It cannot represent the NumPy actor-critic network. The DC-ML-12 PPO policy is not exported to DCM1, and no neural C11 inference loader or Dreamcast application integration is claimed.
 
