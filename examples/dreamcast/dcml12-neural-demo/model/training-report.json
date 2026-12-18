@@ -1,0 +1,17 @@
+{
+  "backend": "NumPy CPU",
+  "baseline": {"episodes": 32, "mean_return": -0.30812501907348633, "mean_steps": 23.3125, "success_rate": 0.03125, "successes": 1},
+  "checkpoint": "checkpoints/latest.json",
+  "cuda": "NOT RUN",
+  "environments": 32,
+  "evaluation": {"episodes": 32, "mean_return": 1.184999942779541, "mean_steps": 6.34375, "success_rate": 0.96875, "successes": 31},
+  "last_update": {"approx_kl": 0.0003811153592249278, "entropy": 1.433206850092951, "gradient_norm": 0.20726476617236644, "policy_loss": -0.005912610312384097, "value_loss": 0.07979888447407749},
+  "milestone": "DC-ML-12-R2",
+  "numpy": "2.5.5",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+  "python": "3.12.16",
+  "requested_transitions": 32768,
+  "seed": 42,
+  "training_seconds": 0.611698,
+  "updates": 16
+}
