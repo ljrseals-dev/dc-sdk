@@ -1,7 +1,7 @@
 # DC-ML-12 SH-4 deployment status
 
-The portable C11 navigation backend is host-tested and uses caller-owned obstacle storage, bounded dimensions, explicit status codes, batch stepping, CRC-protected serialization, and no heap allocation. It is not yet integrated into the Dreamcast application.
+The portable C11 navigation backend is host-tested and uses caller-owned obstacle storage, bounded dimensions, explicit status codes, batch stepping, CRC32-protected serialization, and no heap allocation.
 
-The current DCM1 v1 architecture 1 reader is a Boolean LUT3 DAG reader. It cannot represent the NumPy actor-critic network. The DC-ML-12 PPO policy is not exported to DCM1, and no neural C11 inference loader or Dreamcast application integration is claimed.
+A separately versioned DNM1 v1 neural inference format is implemented for the fixed 6-32-5 float32 actor. Its zero-copy C11 loader validates dimensions, size, CRC, and finite tensors; inference uses bounded stack workspace and no heap allocation. The PPO critic and optimizer are not exported. DNM1 does not modify the existing DCM1 v1 Boolean LUT3 format.
 
-SH-4 cross-compilation of the DC-ML-12 C11 backend, target ELF inspection, emulator execution, and physical Dreamcast acceptance are NOT RUN. PR #24's separate KallistiOS build correction is under verification; it is not evidence of DC-ML-12 deployment.
+Neither the navigation backend nor DNM1 inference is integrated into the existing Dreamcast application. SH-4 cross-compilation, target ELF inspection, model placement, emulator execution, and physical Dreamcast acceptance are NOT RUN. PR #24's separate KallistiOS build correction is under verification and does not establish DC-ML-12 deployment.
