@@ -363,6 +363,12 @@ neural_build() {
  sh-elf-objdump -d "$elf" > "$ART/dcml12-neural-demo/neural-demo.dis"
  grep -Eq 'Machine:.*SuperH' "$ART/dcml12-neural-demo/elf-header.txt"
  grep -q 'libkallisti.a' "$map" || { echo "neural ELF map does not prove KallistiOS archive linkage"; return 1; }
+ python3 - "$elf" "$source_model" <<'PY'
+import pathlib,sys
+elf,model=map(pathlib.Path,sys.argv[1:])
+assert model.read_bytes() in elf.read_bytes(), "the exact DNM1 model bytes are not embedded in the linked neural ELF"
+print("Exact DNM1 model bytes verified inside neural ELF")
+PY
  for symbol in dcml12_model_init dcml12_model_predict dcml12_nav_step dcml12_sha256; do
   grep -q "$symbol" "$ART/dcml12-neural-demo/elf-symbols.txt" || { echo "missing neural implementation symbol: $symbol"; return 1; }
  done
@@ -374,7 +380,7 @@ out,elf,mapfile,model=sys.argv[1:]; p=pathlib.Path
 sha=lambda x: hashlib.sha256(p(x).read_bytes()).hexdigest()
 d={"status":"PASS","elf":str(p(elf)),"elf_bytes":p(elf).stat().st_size,"elf_sha256":sha(elf),
  "map":str(p(mapfile)),"map_sha256":sha(mapfile),"model_bytes":p(model).stat().st_size,
- "model_sha256":sha(model),"model_architecture":"DNM1 v1 MLP_RELU_F32 6/32/5",
+ "model_sha256":sha(model),"model_embedded_in_elf":True,"model_architecture":"DNM1 v1 MLP_RELU_F32 6/32/5",
  "inference_symbols":["dcml12_model_init","dcml12_model_predict","dcml12_nav_step","dcml12_sha256"]}
 p(out).write_text(json.dumps(d,indent=2)+"\n")
 PY
