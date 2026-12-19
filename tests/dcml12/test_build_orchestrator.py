@@ -133,6 +133,8 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         workflow = self.workflow_text
         self.assertIn("actions/cache/restore@", workflow)
         self.assertIn("actions/cache/save@", workflow)
+        self.assertIn("github.event.pull_request.head.sha || github.sha", workflow)
+        self.assertIn('git switch -C "$EXPECTED_BRANCH" "$EXPECTED_SHA"', workflow)
         self.assertIn("toolchain-cacheable", workflow)
         self.assertIn("steps.toolchain-cacheable.outcome == 'success'", workflow)
         self.assertIn("b98aac9e9c4feccf896642d0986ff2d0e9e3d13a", workflow)
