@@ -125,6 +125,10 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         self.assertIn("arm_binutils_ver=2.43", self.script_text)
         self.assertIn("stream.drv.prebuilt", self.script_text)
         self.assertIn("arm7-firmware-report.json", self.script_text)
+    def test_sh4_smoke_uses_the_pinned_kos_compiler_flags(self):
+        self.assertIn('read -r -a sh4_flags <<< "$KOS_CFLAGS"', self.script_text)
+        self.assertIn('"$KOS_CC" "${sh4_flags[@]}"', self.script_text)
+        self.assertIn("configure_kos_env", self.script_text)
 
 if __name__ == "__main__":
     unittest.main()
