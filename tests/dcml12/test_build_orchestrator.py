@@ -138,6 +138,11 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
     def test_exact_dnm1_bytes_must_be_embedded_in_neural_elf(self):
         self.assertIn("model.read_bytes() in elf.read_bytes()", self.script_text)
         self.assertIn('"model_embedded_in_elf":True', self.script_text)
+    def test_newlib_and_gcc_supporting_archives_are_inspected(self):
+        for name in ("libc.a", "libm.a", "libgcc.a"):
+            self.assertIn(name, self.script_text)
+        self.assertIn("supporting-library-report.json", self.script_text)
+        self.assertIn("supporting-library-undefined-symbols.txt", self.script_text)
 
 if __name__ == "__main__":
     unittest.main()
