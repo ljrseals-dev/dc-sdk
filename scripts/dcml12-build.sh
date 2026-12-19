@@ -497,6 +497,7 @@ archive_rows=(root/"artifacts/kallistiOS/kos-library-architectures.txt").read_te
 sh4_archive_members=sum(int(row.split("\t")[1]) for row in archive_rows)
 tool=json.loads((root/"artifacts/toolchain/toolchain-report.json").read_text())
 arm7=json.loads((root/"artifacts/kallistiOS/arm7-firmware-report.json").read_text())
+support=json.loads((root/"artifacts/kallistiOS/supporting-library-report.json").read_text())
 doc={"milestone":"DC-ML-12-R6.5","repository":"ljrseals-dev/dc-sdk",
  "source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),
  "branch":subprocess.check_output(["git","branch","--show-current"],cwd=root,text=True).strip(),
@@ -507,7 +508,7 @@ doc={"milestone":"DC-ML-12-R6.5","repository":"ljrseals-dev/dc-sdk",
  "kallistiOS_stage_seconds":stage_seconds("kallistiOS-build"),
  "kallistiOS_object_count":count_objects(root/"kos"),
  "sh4_archive_member_count":sh4_archive_members,
- "kallistiOS_library_count":len(libraries),"compile_units_observed_in_log":compile_units,
+ "kallistiOS_library_count":len(libraries),"supporting_library_count":len(support.get("libraries",[])),"compile_units_observed_in_log":compile_units,
  "original_elf_bytes":size(root/"artifacts/original-demo/original-demo.elf"),
  "original_elf_sha256":sha(root/"artifacts/original-demo/original-demo.elf"),
  "neural_elf_bytes":size(root/"artifacts/dcml12-neural-demo/neural-demo.elf"),
