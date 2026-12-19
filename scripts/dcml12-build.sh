@@ -331,6 +331,8 @@ original_build() {
  entry="$(awk '/Entry point address:/ {print $4}' "$ART/original-demo/elf-header.txt")"
  test -n "$entry" && test "$entry" != 0x0
  grep -q 'libkallisti.a' "$map" || { echo "original ELF map does not prove KallistiOS archive linkage"; return 1; }
+ grep -q 'libc.a' "$map" || { echo "original ELF map does not prove Newlib linkage"; return 1; }
+ grep -q 'libgcc.a' "$map" || { echo "original ELF map does not prove libgcc linkage"; return 1; }
  test ! -s "$ART/original-demo/undefined-symbols.txt" || { echo "original ELF has unresolved symbols"; return 1; }
  sha256sum "$elf" > "$ART/original-demo/elf.sha256"
  python3 - "$ART/original-demo/build-report.json" "$elf" "$map" "$entry" <<'PY'
@@ -392,6 +394,8 @@ neural_build() {
  sh-elf-objdump -d "$elf" > "$ART/dcml12-neural-demo/neural-demo.dis"
  grep -Eq 'Machine:.*SuperH' "$ART/dcml12-neural-demo/elf-header.txt"
  grep -q 'libkallisti.a' "$map" || { echo "neural ELF map does not prove KallistiOS archive linkage"; return 1; }
+ grep -q 'libc.a' "$map" || { echo "neural ELF map does not prove Newlib linkage"; return 1; }
+ grep -q 'libgcc.a' "$map" || { echo "neural ELF map does not prove libgcc linkage"; return 1; }
  python3 - "$elf" "$source_model" <<'PY'
 import pathlib,sys
 elf,model=map(pathlib.Path,sys.argv[1:])
