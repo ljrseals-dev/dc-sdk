@@ -59,3 +59,47 @@ class BuildOrchestratorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.script_text = SCRIPT.read_text(encoding="utf-8")
+        cls.workflow_text = (ROOT / ".github" / "workflows" / "dreamcast-deploy.yml").read_text(encoding="utf-8")
+
+    def test_r65_branch_and_pinned_revisions(self):
+        self.assertIn("BRANCH=feat/dc-ml-12-r6-5-kos-build-acceptance", self.script_text)
+        self.assertIn("8e850346bb3b66bc6e8c9086c41a7df741e30897", self.script_text)
+        self.assertIn("b98aac9e9c4feccf896642d0986ff2d0e9e3d13a", self.script_text)
+
+    def test_kos_subarchitecture_has_a_safe_default(self):
+        self.assertIn('KOS_SUBARCH="${KOS_SUBARCH:-pristine}"', self.script_text)
+        self.assertIn('test "$KOS_ARCH" = dreamcast', self.script_text)
+        self.assertIn('test "$KOS_CC_PREFIX" = sh-elf', self.script_text)
+        self.assertIn('test "$KOS_SH4_PRECISION" = -m4-single', self.script_text)
+
+    def test_real_toolchain_and_smoke_acceptance_are_required(self):
+        self.assertIn('test "$gcc_version" = 13.2.0', self.script_text)
+        self.assertIn(r"GNU ld .* 2\.43$", self.script_text)
+        self.assertIn('test "$target" = sh-elf', self.script_text)
+        self.assertIn("sh-elf-gcc -m4-single", self.script_text)
+        self.assertIn("verification-report.json", self.script_text)
+
+    def test_both_elf_links_require_kos_and_neural_symbols(self):
+        self.assertIn("libkallisti.a", self.script_text)
+        for symbol in ("dcml12_model_init", "dcml12_model_predict", "dcml12_nav_step", "dcml12_sha256"):
+            self.assertIn(symbol, self.script_text)
+        self.assertIn("build-report.json", self.script_text)
+
+    def test_stage_reports_use_gate_vocabulary(self):
+        self.assertIn("status=PASS", self.script_text)
+        self.assertIn("status=FAIL", self.script_text)
+        self.assertIn("status=BLOCKED", self.script_text)
+        self.assertIn('"NOT RUN"', self.script_text)
+        self.assertNotIn("PASSED", self.script_text)
+        self.assertNotIn("FAILED", self.script_text)
+
+    def test_ci_uses_the_authoritative_four_job_full_build(self):
+        self.assertIn("cancel-in-progress: false", self.workflow_text)
+        self.assertIn("./scripts/dcml12-build.sh --full --jobs 4", self.workflow_text)
+        self.assertIn("dc-ml-12-r6-5-build-evidence", self.workflow_text)
