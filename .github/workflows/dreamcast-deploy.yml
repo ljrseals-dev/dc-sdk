@@ -34,7 +34,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: dcml12-r6-3-${{ github.repository }}-${{ github.head_ref || github.ref_name }}
+  group: dcml12-r6-5-${{ github.repository }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: false
 jobs:
   full-build:
@@ -63,10 +63,10 @@ jobs:
         run: |
           bash -n scripts/dcml12-build.sh toolchain/dc-chain/bootstrap-sh4.sh
           ./scripts/dcml12-build.sh --help
-          ./scripts/dcml12-build.sh --full --jobs 2
+          ./scripts/dcml12-build.sh --full --jobs 4
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: dc-ml-12-r6-3-build-evidence
+          name: dc-ml-12-r6-5-build-evidence
           path: artifacts/
           if-no-files-found: warn
