@@ -99,8 +99,7 @@ bootstrap() {
  sh-elf-readelf -A "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/abi.txt"; sh-elf-objdump -d "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/disassembly.txt"; sh-elf-nm "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/symbols.txt"; sha256sum "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/object.sha256"
 }
 kos_build() {
- KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf; export KOS_BASE KOS_CC_BASE; export PATH="$KOS_CC_BASE/bin:$PATH"
- source "$KOS_BASE/environ.sh"; export PATH="$KOS_CC_BASE/bin:$PATH"
+ configure_kos_env
  test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "$KOS_COMMIT"
  make -C "$KOS_BASE" -j"$JOBS" 2>&1 | tee "$ART/kallistiOS/kos-build.log"
  archive="$KOS_BASE/lib/dreamcast/libkallisti.a"; test -s "$archive"
@@ -108,7 +107,7 @@ kos_build() {
  sh-elf-nm -g --defined-only "$archive" > "$ART/kallistiOS/kos-symbols.txt"; sh-elf-nm -u "$archive" > "$ART/kallistiOS/kos-undefined-symbols.txt"; sha256sum "$archive" > "$ART/kallistiOS/libkallisti.sha256"
 }
 original_build() {
- KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf; export KOS_BASE KOS_CC_BASE; source "$KOS_BASE/environ.sh"; export PATH="$KOS_CC_BASE/bin:$PATH"
+ configure_kos_env
  make -C examples/dreamcast/logic-demo clean; make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE" V=1
  cp examples/dreamcast/logic-demo/logic-demo.elf "$ART/original-demo/original-demo.elf"; cp examples/dreamcast/logic-demo/logic-demo.map "$ART/original-demo/original-demo.map"
  sh-elf-readelf -h "$ART/original-demo/original-demo.elf" > "$ART/original-demo/elf-header.txt"; grep -Eq 'Machine:.*SuperH' "$ART/original-demo/elf-header.txt"
@@ -133,7 +132,7 @@ PY
  python3 -m tools.dcml12.export.embed "$ART/dcml12-neural-demo/model.dnm1" --output "$ART/dcml12-neural-demo/navigation_dnm1.h" > "$ART/training/embed-report.json"
 }
 neural_build() {
- KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf; export KOS_BASE KOS_CC_BASE; source "$KOS_BASE/environ.sh"; export PATH="$KOS_CC_BASE/bin:$PATH"
+ configure_kos_env
  mkdir -p examples/dreamcast/dcml12-neural-demo/model; cp "$ART/dcml12-neural-demo/model.dnm1" examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1
  make -C examples/dreamcast/dcml12-neural-demo clean KOS_BASE="$KOS_BASE"; make -C examples/dreamcast/dcml12-neural-demo KOS_BASE="$KOS_BASE" V=1
  cp examples/dreamcast/dcml12-neural-demo/dcml12-neural-demo.elf "$ART/dcml12-neural-demo/neural-demo.elf"; cp examples/dreamcast/dcml12-neural-demo/dcml12-neural-demo.map "$ART/dcml12-neural-demo/neural-demo.map"
