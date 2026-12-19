@@ -125,6 +125,7 @@ bootstrap() {
   bash toolchain/dc-chain/bootstrap-sh4.sh
  fi
  export PATH="$KOS_CC_BASE/bin:$PATH"
+ configure_kos_env
  gcc_version="$(sh-elf-gcc -dumpfullversion -dumpversion)"
  target="$(sh-elf-gcc -dumpmachine)"
  ld_version="$(sh-elf-ld --version | sed -n '1p')"
@@ -145,9 +146,10 @@ bootstrap() {
  mkdir -p "$ART/toolchain/sh4-smoke-test"
  smoke="$ART/toolchain/sh4-smoke-test"
  printf '#include <stdint.h>\nvolatile uint32_t dcml12_sh4_smoke_value=0x12345678u;\nuint32_t dcml12_sh4_smoke_test(uint32_t x){return x^dcml12_sh4_smoke_value;}\n' > "$smoke/smoke-test.c"
- printf '%q ' sh-elf-gcc -m4-single -std=c11 -Wall -Wextra -Werror -c "$smoke/smoke-test.c" -o "$smoke/smoke-test.o" > "$smoke/compiler-command.txt"
+ IFS=' ' read -r -a sh4_flags <<< "$KOS_CFLAGS"
+ printf '%q ' "$KOS_CC" "\${sh4_flags[@]}" -std=c11 -Wall -Wextra -Werror -c "$smoke/smoke-test.c" -o "$smoke/smoke-test.o" > "$smoke/compiler-command.txt"
  printf '\n' >> "$smoke/compiler-command.txt"
- sh-elf-gcc -m4-single -std=c11 -Wall -Wextra -Werror -c "$smoke/smoke-test.c" -o "$smoke/smoke-test.o"
+ "$KOS_CC" "\${sh4_flags[@]}" -std=c11 -Wall -Wextra -Werror -c "$smoke/smoke-test.c" -o "$smoke/smoke-test.o"
  sh-elf-readelf -h "$smoke/smoke-test.o" > "$smoke/elf-header.txt"
  grep -Eq 'Machine:.*SuperH' "$smoke/elf-header.txt"
  grep -Eiq 'Flags:.*sh4' "$smoke/elf-header.txt"
