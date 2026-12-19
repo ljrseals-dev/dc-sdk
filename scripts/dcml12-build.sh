@@ -66,7 +66,7 @@ stage() {
  return "$rc"
 }
 blocked() { record "$1" "$2" BLOCKED 125 0 "not executed: prerequisite failure" "prerequisite failure" "" ""; BLOCKED=1; }
-notrun() { record "$1" "$2" "NOT RUN" 0 0 "not run by configuration" "explicitly skipped" "" ""; }
+notrun() { record "$1" "$2" "NOT RUN" 125 0 "not run by configuration" "explicitly skipped" "" ""; BLOCKED=1; return 125; }
 has() { command -v "$1" >/dev/null 2>&1; }
 deps() {
  missing=0
@@ -564,7 +564,7 @@ full() {
   stage 14 flycast-scif-acceptance emulate || ok=0
   if test "$ok" = 1; then stage 15 deployment-package-refresh package || ok=0; fi
  elif test "$SKIP_EMULATOR" = 1; then
-  notrun 14 flycast-scif-acceptance
+  notrun 14 flycast-scif-acceptance || ok=0
  else
   blocked 14 flycast-scif-acceptance
  fi
