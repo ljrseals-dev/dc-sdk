@@ -76,7 +76,7 @@ repo_verify() {
  test "$(git branch --show-current)" = "$BRANCH"
  echo "HEAD=$(git rev-parse HEAD)"; git status --short
 }
-branch_verify() { git merge-base --is-ancestor 4ff231d04fb7383ffcfa6dcfd299c6243dc653ac HEAD; }
+branch_verify() { git merge-base --is-ancestor 8e850346bb3b66bc6e8c9086c41a7df741e30897 HEAD; }
 submodule_verify() {
  test "$(git ls-tree HEAD kos | awk '{print $3}')" = "$KOS_COMMIT"
  test -e kos/.git
@@ -102,6 +102,7 @@ configure_kos_env() {
  test "$KOS_CC_PREFIX" = sh-elf
  test "$KOS_SH4_PRECISION" = -m4-single
  test "$KOS_SUBARCH" = pristine -o "$KOS_SUBARCH" = naomi
+ printf 'KOS_BASE=%s\nKOS_CC_BASE=%s\nKOS_ARCH=%s\nKOS_SUBARCH=%s\nKOS_CC_PREFIX=%s\nKOS_SH4_PRECISION=%s\n' "$KOS_BASE" "$KOS_CC_BASE" "$KOS_ARCH" "$KOS_SUBARCH" "$KOS_CC_PREFIX" "$KOS_SH4_PRECISION" > "$ART/kallistiOS/kos-environment.txt"
 }
 bootstrap() {
  KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
