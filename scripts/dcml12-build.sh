@@ -355,7 +355,7 @@ def size(path):
 def stage_seconds(stage):
  p=root/"artifacts/stages.tsv"
  for line in p.read_text().splitlines():
-  fields=line.split("\\t")
+  fields=line.split("\t")
   if len(fields)==5 and fields[1]==stage: return int(fields[4])
  return None
 def count_objects(path):
@@ -384,7 +384,7 @@ doc={"milestone":"DC-ML-12-R6.5","repository":"ljrseals-dev/dc-sdk",
  "component_build_durations":{"gcc_seconds":None,"binutils_seconds":None,"newlib_seconds":None,
   "note":"The pinned dc-chain bootstrap is currently timed as one stage; per-component timing is not emitted by the upstream build scripts."},
  "physical_hardware_acceptance":"BLOCKED"}
-pathlib.Path(out).write_text(json.dumps(doc,indent=2)+"\\n")
+pathlib.Path(out).write_text(json.dumps(doc,indent=2)+"\n")
 PY
  (cd "$ART" && find . -type f ! -path './deployment/SHA256SUMS' -print0 | sort -z | xargs -0 sha256sum) > "$ART/deployment/SHA256SUMS"
 }
