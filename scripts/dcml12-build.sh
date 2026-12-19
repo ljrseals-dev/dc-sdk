@@ -393,6 +393,8 @@ package() {
  test -s "$ART/dcml12-neural-demo/neural-demo.elf"
  test -s "$ART/dcml12-neural-demo/model.dnm1"
  cp "$ART/kallistiOS/kos-archive-report.json" "$ART/deployment/kallistiOS-build-manifest.json"
+ cp "$ART/kallistiOS/arm7-firmware-report.json" "$ART/deployment/arm7-firmware-manifest.json"
+ cp "$ART/dcml12-neural-demo/timer-api-verification.txt" "$ART/deployment/timer-api-verification.txt"
  cp "$ART/toolchain/toolchain-report.json" "$ART/deployment/toolchain-manifest.json"
  cp "$ART/original-demo/build-report.json" "$ART/deployment/original-demo-build.json"
  cp "$ART/dcml12-neural-demo/build-report.json" "$ART/deployment/neural-demo-build.json"
@@ -422,12 +424,13 @@ compile_units=sum(1 for line in compile_log.read_text(errors="replace").splitlin
 archive_rows=(root/"artifacts/kallistiOS/kos-library-architectures.txt").read_text().splitlines()
 sh4_archive_members=sum(int(row.split("\t")[1]) for row in archive_rows)
 tool=json.loads((root/"artifacts/toolchain/toolchain-report.json").read_text())
+arm7=json.loads((root/"artifacts/kallistiOS/arm7-firmware-report.json").read_text())
 doc={"milestone":"DC-ML-12-R6.5","repository":"ljrseals-dev/dc-sdk",
  "source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),
  "branch":subprocess.check_output(["git","branch","--show-current"],cwd=root,text=True).strip(),
  "host_architecture":platform.machine(),"target_architecture":tool.get("target"),
  "gcc_version":tool.get("gcc"),"binutils_version":tool.get("binutils"),
- "newlib_libc_sha256":tool.get("newlib_libc_sha256"),"kallistiOS_commit":kos,
+ "newlib_libc_sha256":tool.get("newlib_libc_sha256"),"arm7_firmware_mode":arm7.get("mode"),"arm7_firmware_sha256":arm7.get("firmware_sha256"),"kallistiOS_commit":kos,
  "parallel_jobs":int(jobs),"toolchain_stage_seconds":stage_seconds("sh4-toolchain-smoke"),
  "kallistiOS_stage_seconds":stage_seconds("kallistiOS-build"),
  "kallistiOS_object_count":count_objects(root/"kos"),
