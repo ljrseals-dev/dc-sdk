@@ -82,6 +82,25 @@ submodule_verify() {
  test -e kos/.git
  test "$(git -C kos rev-parse HEAD)" = "$KOS_COMMIT"
 }
+configure_kos_env() {
+ KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
+ DC_ARM_BASE=/opt/toolchains/dc/arm-eabi; DC_TOOLS_BASE=/opt/toolchains/dc/bin
+ export KOS_BASE KOS_CC_BASE DC_ARM_BASE DC_TOOLS_BASE
+ sample="$KOS_BASE/doc/environ.sh.sample"
+ test -s "$sample" || { echo "missing pinned KallistiOS environment template: $sample"; return 1; }
+ cp "$sample" "$KOS_BASE/environ.sh"
+ sed -i \
+  -e "s|^export KOS_BASE=.*|export KOS_BASE=\"$KOS_BASE\"|" \
+  -e "s|^export KOS_CC_BASE=.*|export KOS_CC_BASE=\"$KOS_CC_BASE\"|" \
+  -e "s|^export DC_ARM_BASE=.*|export DC_ARM_BASE=\"$DC_ARM_BASE\"|" \
+  -e "s|^export DC_TOOLS_BASE=.*|export DC_TOOLS_BASE=\"$DC_TOOLS_BASE\"|" \
+  "$KOS_BASE/environ.sh"
+ source "$KOS_BASE/environ.sh"
+ export PATH="$KOS_CC_BASE/bin:$PATH"
+ test "$KOS_ARCH" = dreamcast
+ test "$KOS_CC_PREFIX" = sh-elf
+ test "$KOS_SH4_PRECISION" = -m4-single
+}
 bootstrap() {
  KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
  export KOS_BASE KOS_CC_BASE JOBS
@@ -93,10 +112,31 @@ bootstrap() {
  for t in sh-elf-gcc sh-elf-g++ sh-elf-ld sh-elf-ar sh-elf-nm sh-elf-readelf sh-elf-objdump sh-elf-size; do command -v "$t"; sha256sum "$(command -v "$t")"; done > "$ART/toolchain/toolchain-manifest.txt"
  sh-elf-gcc --version > "$ART/toolchain/gcc-version.txt"; sh-elf-as --version > "$ART/toolchain/binutils-version.txt"; sh-elf-gcc -dumpmachine > "$ART/toolchain/target-triplet.txt"
  mkdir -p "$ART/toolchain/sh4-smoke-test"
- printf '#include <stdint.h>\nvolatile uint32_t v=0x12345678u;\nuint32_t smoke(uint32_t x){return x^v;}\n' > "$ART/toolchain/sh4-smoke-test/smoke.c"
- sh-elf-gcc -m4 -std=c11 -Wall -Wextra -Werror -c "$ART/toolchain/sh4-smoke-test/smoke.c" -o "$ART/toolchain/sh4-smoke-test/smoke.o"
- sh-elf-readelf -h "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/elf-header.txt"; grep -Eq 'Machine:.*SuperH' "$ART/toolchain/sh4-smoke-test/elf-header.txt"
- sh-elf-readelf -A "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/abi.txt"; sh-elf-objdump -d "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/disassembly.txt"; sh-elf-nm "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/symbols.txt"; sha256sum "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/object.sha256"
+ smoke="$ART/toolchain/sh4-smoke-test"
+ printf '#include <stdint.h>\nvolatile uint32_t dcml12_sh4_smoke_value=0x12345678u;\nuint32_t dcml12_sh4_smoke_test(uint32_t x){return x^dcml12_sh4_smoke_value;}\n' > "$smoke/smoke-test.c"
+ printf '%q ' sh-elf-gcc -m4-single -std=c11 -Wall -Wextra -Werror -c "$smoke/smoke-test.c" -o "$smoke/smoke-test.o" > "$smoke/compiler-command.txt"; printf '\n' >> "$smoke/compiler-command.txt"
+ sh-elf-gcc -m4-single -std=c11 -Wall -Wextra -Werror -c "$smoke/smoke-test.c" -o "$smoke/smoke-test.o"
+ sh-elf-readelf -h "$smoke/smoke-test.o" > "$smoke/elf-header.txt"
+ grep -Eq 'Machine:.*SuperH' "$smoke/elf-header.txt"
+ sh-elf-readelf -S "$smoke/smoke-test.o" > "$smoke/elf-sections.txt"
+ sh-elf-readelf -s "$smoke/smoke-test.o" > "$smoke/elf-symbols.txt"
+ sh-elf-readelf -A "$smoke/smoke-test.o" > "$smoke/abi.txt"
+ sh-elf-objdump -d "$smoke/smoke-test.o" > "$smoke/disassembly.txt"
+ grep -q 'dcml12_sh4_smoke_test' "$smoke/elf-symbols.txt"
+ sha256sum "$smoke/smoke-test.o" > "$smoke/object.sha256"
+ libc="$(sh-elf-gcc -print-file-name=libc.a)"
+ test -s "$libc" || { echo "Newlib libc archive missing: $libc"; return 1; }
+ printf '%s\n' "$libc" > "$ART/toolchain/newlib-libc-path.txt"
+ sha256sum "$libc" > "$ART/toolchain/newlib-libc.sha256"
+ sh-elf-gcc -print-multi-lib > "$ART/toolchain/multilibs.txt"
+ sh-elf-gcc -print-multi-directory > "$ART/toolchain/selected-multilib.txt"
+ python3 - "$ART/toolchain/toolchain-report.json" "$libc" "$smoke/smoke-test.o" <<'PY'
+import hashlib,json,pathlib,subprocess,sys
+out,libc,obj=sys.argv[1:]; p=lambda x: pathlib.Path(x)
+def sha(x): return hashlib.sha256(p(x).read_bytes()).hexdigest()
+d={"gcc":subprocess.check_output(["sh-elf-gcc","-dumpfullversion","-dumpversion"],text=True).strip(),"target":subprocess.check_output(["sh-elf-gcc","-dumpmachine"],text=True).strip(),"binutils":subprocess.check_output(["sh-elf-ld","--version"],text=True).splitlines()[0],"newlib_libc":str(p(libc).resolve()),"newlib_libc_sha256":sha(libc),"smoke_object_sha256":sha(obj),"smoke_object_bytes":p(obj).stat().st_size}
+p(out).write_text(json.dumps(d,indent=2)+"\\n")
+PY
 }
 kos_build() {
  configure_kos_env
