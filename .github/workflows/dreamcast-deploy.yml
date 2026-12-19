@@ -82,7 +82,7 @@ jobs:
           done
           test "$("$prefix/sh-elf-gcc" -dumpfullversion -dumpversion)" = 13.2.0
           test "$("$prefix/sh-elf-gcc" -dumpmachine)" = sh-elf
-          "$prefix/sh-elf-ld" --version | grep -Eq 'GNU ld .* 2\\.43$'
+          "$prefix/sh-elf-ld" --version | grep -Eq 'GNU ld .* 2\.43$'
           libc="$("$prefix/sh-elf-gcc" -print-file-name=libc.a)"
           test -s "$libc"
       - name: Save verified SH-4 toolchain cache
