@@ -120,7 +120,11 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
     def test_stage_actions_run_in_fail_fast_child_shells(self):
         self.assertIn("bash -c 'set -Eeuo pipefail; \"$@\"", self.script_text)
         self.assertIn("export -f configure_kos_env bootstrap kos_build", self.script_text)
-
+    def test_arm7_compiler_or_pinned_firmware_fallback_is_reported(self):
+        self.assertIn("arm_gcc_ver=8.5.0", self.script_text)
+        self.assertIn("arm_binutils_ver=2.43", self.script_text)
+        self.assertIn("stream.drv.prebuilt", self.script_text)
+        self.assertIn("arm7-firmware-report.json", self.script_text)
 
 if __name__ == "__main__":
     unittest.main()
