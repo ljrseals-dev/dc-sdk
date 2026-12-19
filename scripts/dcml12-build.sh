@@ -339,7 +339,7 @@ neural_build() {
  grep -q "uint64_t timer_ns_gettime64(void)" "$timer_header"
  grep -q "uint64_t timer_ns_gettime64(void)" "$timer_source"
  grep -q "80, 320, 1280, 5120, 20480" "$timer_source"
- printf "API=timer_ns_gettime64\\nDECLARATION=%s\\nIMPLEMENTATION=%s\\nTICK_RESOLUTION_NS=80\\nADAPTER=NOT_REQUIRED\\n" "$timer_header" "$timer_source" > "$ART/dcml12-neural-demo/timer-api-verification.txt"
+ printf "API=timer_ns_gettime64\nDECLARATION=%s\nIMPLEMENTATION=%s\nTICK_RESOLUTION_NS=80\nADAPTER=NOT_REQUIRED\n" "$timer_header" "$timer_source" > "$ART/dcml12-neural-demo/timer-api-verification.txt"
  source_model="$ROOT/examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1"
  test -s "$source_model" && test -s "$ART/dcml12-neural-demo/model.dnm1"
  cmp "$source_model" "$ART/dcml12-neural-demo/model.dnm1"
