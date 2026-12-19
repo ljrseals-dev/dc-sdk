@@ -1,5 +1,5 @@
 name: Dreamcast deployment and smoke-test checks
-run-name: "DC-ML-12-R6.5 - ${{ github.ref_name }} @ ${{ github.sha }}"
+run-name: "DC-ML-12-R6.5 - ${{ github.head_ref || github.ref_name }} @ ${{ github.event.pull_request.head.sha || github.sha }}"
 on:
   push:
     paths:
