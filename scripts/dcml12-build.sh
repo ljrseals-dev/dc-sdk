@@ -196,7 +196,7 @@ kos_build() {
   test -n "$members" || { echo "archive has no members: $lib"; return 1; }
   formats="$(sh-elf-objdump -f "$lib")"
   member_count="$(printf '%s\n' "$members" | wc -l)"
-  sh_member_count="$(printf '%s\n' "$formats" | grep -c 'architecture: sh' || true)"
+  sh_member_count="$(printf '%s\n' "$formats" | awk '/architecture: sh/ {count++} END {print count+0}')"
   test "$sh_member_count" -eq "$member_count" || { echo "archive contains non-SH or unreadable members: $lib (members=$member_count SH=$sh_member_count)"; return 1; }
   printf '%s\t%s\t%s\n' "$lib" "$member_count" "$(sha256sum "$lib" | awk '{print $1}')" >> "$ART/kallistiOS/kos-library-architectures.txt"
  done < "$ART/kallistiOS/kos-libraries.txt"
