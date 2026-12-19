@@ -185,6 +185,9 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
             self.assertIn(field, self.script_text)
         self.assertIn("len(f)==9", self.script_text)
         self.assertIn("artifact_sha256", self.script_text)
+    def test_unrun_required_emulator_gate_blocks_overall_acceptance(self):
+        self.assertIn('notrun 14 flycast-scif-acceptance || ok=0', self.script_text)
+        self.assertIn('BLOCKED=1; return 125', self.script_text)
 
 if __name__ == "__main__":
     unittest.main()
