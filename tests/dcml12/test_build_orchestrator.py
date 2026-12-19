@@ -108,3 +108,14 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_stable_profile_pins_all_three_toolchain_components(self):
+        self.assertIn("sh_binutils_ver=2.43", self.script_text)
+        self.assertIn("sh_gcc_ver=13.2.0", self.script_text)
+        self.assertIn("newlib_ver=4.3.0.20230120", self.script_text)
+        self.assertIn("newlib-version.txt", self.script_text)
+
+    def test_archive_verification_does_not_ignore_failures(self):
+        self.assertIn("member_count", self.script_text)
+        self.assertIn("sh_member_count", self.script_text)
+        self.assertNotIn("|| true", self.script_text)
