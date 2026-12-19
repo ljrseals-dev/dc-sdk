@@ -334,16 +334,59 @@ emulate() {
  python3 tools/dcml12/acceptance_parser.py --serial "$ART/dcml12-neural-demo/serial.log" --emulator-log "$ART/dcml12-neural-demo/emulator.log" --exit-code "$rc" --screenshot "$ART/dcml12-neural-demo/screenshot.png" --elf "$ART/dcml12-neural-demo/neural-demo.elf" --flycast-version-file "$ART/dcml12-neural-demo/flycast-version.txt" --flycast-sha256-file "$ART/dcml12-neural-demo/flycast.sha256" --model-sha256-file "$ART/dcml12-neural-demo/model.sha256" --output "$ART/dcml12-neural-demo/acceptance-report.json"
 }
 package() {
- test -s "$ART/original-demo/original-demo.elf" && test -s "$ART/dcml12-neural-demo/neural-demo.elf" && test -s "$ART/dcml12-neural-demo/model.dnm1"
+ test -s "$ART/original-demo/original-demo.elf"
+ test -s "$ART/dcml12-neural-demo/neural-demo.elf"
+ test -s "$ART/dcml12-neural-demo/model.dnm1"
+ cp "$ART/kallistiOS/kos-archive-report.json" "$ART/deployment/kallistiOS-build-manifest.json"
+ cp "$ART/toolchain/toolchain-report.json" "$ART/deployment/toolchain-manifest.json"
+ cp "$ART/original-demo/build-report.json" "$ART/deployment/original-demo-build.json"
+ cp "$ART/dcml12-neural-demo/build-report.json" "$ART/deployment/neural-demo-build.json"
+ cp docs/DREAMCAST-HARDWARE-TEST.md "$ART/deployment/hardware-build-instructions.md"
  cp docs/DREAMCAST-HARDWARE-TEST.md "$ART/deployment/hardware-checklist.md"
- (cd "$ART" && find . -type f ! -path './deployment/SHA256SUMS' ! -path './deployment/deployment-manifest.json' -print0 | sort -z | xargs -0 sha256sum) > "$ART/deployment/SHA256SUMS"
- python3 - "$ART/deployment/deployment-manifest.json" "$ROOT" "$KOS_COMMIT" <<'PY'
-import hashlib,json,pathlib,subprocess,sys
-out,root,kos=sys.argv[1:]; root=pathlib.Path(root)
-def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else "NOT MEASURED"
-doc={"milestone":"DC-ML-12-R6.5","repository":"ljrseals-dev/dc-sdk","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),"branch":subprocess.check_output(["git","branch","--show-current"],cwd=root,text=True).strip(),"kallistiOS_commit":kos,"model_sha256":sha(root/"artifacts/dcml12-neural-demo/model.dnm1"),"original_elf_sha256":sha(root/"artifacts/original-demo/original-demo.elf"),"neural_elf_sha256":sha(root/"artifacts/dcml12-neural-demo/neural-demo.elf"),"flycast_sha256":sha(root/"artifacts/dcml12-neural-demo/Flycast.AppImage"),"physical_hardware_acceptance":"BLOCKED — physical Dreamcast hardware not available for acceptance testing"}
-pathlib.Path(out).write_text(json.dumps(doc,indent=2)+"\n")
+ python3 - "$ART/deployment/deployment-manifest.json" "$ROOT" "$KOS_COMMIT" "$JOBS" <<'PY'
+import hashlib,json,pathlib,platform,subprocess,sys
+out,root,kos,jobs=sys.argv[1:]; root=pathlib.Path(root)
+def sha(path):
+ p=pathlib.Path(path)
+ return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+def size(path):
+ p=pathlib.Path(path)
+ return p.stat().st_size if p.is_file() else None
+def stage_seconds(stage):
+ p=root/"artifacts/stages.tsv"
+ for line in p.read_text().splitlines():
+  fields=line.split("\\t")
+  if len(fields)==5 and fields[1]==stage: return int(fields[4])
+ return None
+def count_objects(path):
+ return sum(1 for p in pathlib.Path(path).rglob("*.o") if p.is_file())
+koslib=root/"artifacts/kallistiOS/kos-libraries.txt"
+libraries=koslib.read_text().splitlines() if koslib.is_file() else []
+compile_log=root/"artifacts/kallistiOS/kos-build.log"
+compile_units=sum(1 for line in compile_log.read_text(errors="replace").splitlines() if " -c " in line) if compile_log.is_file() else None
+tool=json.loads((root/"artifacts/toolchain/toolchain-report.json").read_text())
+doc={"milestone":"DC-ML-12-R6.5","repository":"ljrseals-dev/dc-sdk",
+ "source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),
+ "branch":subprocess.check_output(["git","branch","--show-current"],cwd=root,text=True).strip(),
+ "host_architecture":platform.machine(),"target_architecture":tool.get("target"),
+ "gcc_version":tool.get("gcc"),"binutils_version":tool.get("binutils"),
+ "newlib_libc_sha256":tool.get("newlib_libc_sha256"),"kallistiOS_commit":kos,
+ "parallel_jobs":int(jobs),"toolchain_stage_seconds":stage_seconds("sh4-toolchain-smoke"),
+ "kallistiOS_stage_seconds":stage_seconds("kallistiOS-build"),
+ "kallistiOS_object_count":count_objects(root/"kos"),
+ "kallistiOS_library_count":len(libraries),"compile_units_observed_in_log":compile_units,
+ "original_elf_bytes":size(root/"artifacts/original-demo/original-demo.elf"),
+ "original_elf_sha256":sha(root/"artifacts/original-demo/original-demo.elf"),
+ "neural_elf_bytes":size(root/"artifacts/dcml12-neural-demo/neural-demo.elf"),
+ "neural_elf_sha256":sha(root/"artifacts/dcml12-neural-demo/neural-demo.elf"),
+ "model_bytes":size(root/"artifacts/dcml12-neural-demo/model.dnm1"),
+ "model_sha256":sha(root/"artifacts/dcml12-neural-demo/model.dnm1"),
+ "component_build_durations":{"gcc_seconds":None,"binutils_seconds":None,"newlib_seconds":None,
+  "note":"The pinned dc-chain bootstrap is currently timed as one stage; per-component timing is not emitted by the upstream build scripts."},
+ "physical_hardware_acceptance":"BLOCKED"}
+pathlib.Path(out).write_text(json.dumps(doc,indent=2)+"\\n")
 PY
+ (cd "$ART" && find . -type f ! -path './deployment/SHA256SUMS' -print0 | sort -z | xargs -0 sha256sum) > "$ART/deployment/SHA256SUMS"
 }
 full() {
  ok=1
