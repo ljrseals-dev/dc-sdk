@@ -64,7 +64,7 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: /opt/toolchains/dc/sh-elf
-          key: dc-chain-sh4-\${{ runner.os }}-\${{ hashFiles('kos/utils/dc-chain/profiles/profile.stable.mk', 'toolchain/dc-chain/bootstrap-sh4.sh') }}
+          key: dc-chain-sh4-${{ runner.os }}-${{ hashFiles('kos/utils/dc-chain/profiles/profile.stable.mk', 'toolchain/dc-chain/bootstrap-sh4.sh') }}
       - name: Validate and execute the authoritative local build script
         run: |
           bash -n scripts/dcml12-build.sh toolchain/dc-chain/bootstrap-sh4.sh
@@ -75,7 +75,7 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: /opt/toolchains/dc/sh-elf
-          key: dc-chain-sh4-\${{ runner.os }}-\${{ hashFiles('kos/utils/dc-chain/profiles/profile.stable.mk', 'toolchain/dc-chain/bootstrap-sh4.sh') }}
+          key: dc-chain-sh4-${{ runner.os }}-${{ hashFiles('kos/utils/dc-chain/profiles/profile.stable.mk', 'toolchain/dc-chain/bootstrap-sh4.sh') }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
