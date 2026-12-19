@@ -40,7 +40,7 @@ trap 'rc=$?; if (( rc != 0 )); then write_report; fi' EXIT
 record() { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" >> "$ART/stages.tsv"; }
 stage() {
  id=$1; name=$2; shift 2; CURRENT_STAGE=$id-$name; start=$(date +%s); log "START $CURRENT_STAGE"
- if "$@" > "$LOG/$id.log" 2>&1; then rc=0; status=PASS; else rc=$?; if test "$rc" = 125; then status=BLOCKED; BLOCKED=1; else status=FAIL; FAIL=1; fi; fi
+ if bash -c 'set -Eeuo pipefail; "$@"' dcml12-stage "$@" > "$LOG/$id.log" 2>&1; then rc=0; status=PASS; else rc=$?; if test "$rc" = 125; then status=BLOCKED; BLOCKED=1; else status=FAIL; FAIL=1; fi; fi
  cat "$LOG/$id.log"; elapsed=$(( $(date +%s)-start )); record "$id" "$name" "$status" "$rc" "$elapsed"; log "$status $CURRENT_STAGE"
  return "$rc"
 }
@@ -438,6 +438,11 @@ full() {
  fi
  test "$ok" = 1
 }
+
+export ROOT KOS_COMMIT MODEL_SHA FLYCAST_SHA BRANCH ART LOG REPORT JOBS OFFLINE SKIP_EMULATOR KEEP_GOING YES
+export -f log write_report record stage blocked notrun has deps install_deps repo_verify branch_verify submodule_verify
+export -f configure_kos_env bootstrap kos_build original_build model_export neural_build tests sanitize evaluate emulate package full
+
 while (($#)); do
  case "$1" in
  --help) usage; exit 0;;
