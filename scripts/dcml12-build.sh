@@ -107,6 +107,11 @@ configure_kos_env() {
 bootstrap() {
  KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
  export KOS_BASE KOS_CC_BASE JOBS
+ profile="$KOS_BASE/utils/dc-chain/profiles/profile.stable.mk"
+ test -s "$profile" || { echo "pinned dc-chain stable profile missing: $profile"; return 1; }
+ grep -Fxq 'sh_binutils_ver=2.43' "$profile" || { echo "stable profile Binutils pin mismatch"; return 1; }
+ grep -Fxq 'sh_gcc_ver=13.2.0' "$profile" || { echo "stable profile GCC pin mismatch"; return 1; }
+ grep -Fxq 'newlib_ver=4.3.0.20230120' "$profile" || { echo "stable profile Newlib pin mismatch"; return 1; }
  if test "$OFFLINE" = 1; then
   test -x "$KOS_CC_BASE/bin/sh-elf-gcc" || { echo "offline: SH-4 compiler unavailable; no downloads attempted"; return 125; }
  else
@@ -127,7 +132,9 @@ bootstrap() {
  sh-elf-gcc -dumpmachine > "$ART/toolchain/target-triplet.txt"
  sh-elf-gcc -print-multi-lib > "$ART/toolchain/multilibs.txt"
  sh-elf-gcc -print-multi-directory > "$ART/toolchain/selected-multilib.txt"
- grep -q 'm4-single' "$ART/toolchain/multilibs.txt" || { echo "m4-single multilib unavailable"; return 1; }
+ sh-elf-gcc -m4-single -print-multi-directory > "$ART/toolchain/selected-m4-single-multilib.txt"
+ test "$(cat "$ART/toolchain/selected-m4-single-multilib.txt")" = "." || { echo "KOS m4-single ABI did not select the default multilib"; return 1; }
+ grep -q 'm4-single-only' "$ART/toolchain/multilibs.txt" || { echo "m4-single-only alternate multilib unavailable"; return 1; }
  mkdir -p "$ART/toolchain/sh4-smoke-test"
  smoke="$ART/toolchain/sh4-smoke-test"
  printf '#include <stdint.h>\nvolatile uint32_t dcml12_sh4_smoke_value=0x12345678u;\nuint32_t dcml12_sh4_smoke_test(uint32_t x){return x^dcml12_sh4_smoke_value;}\n' > "$smoke/smoke-test.c"
