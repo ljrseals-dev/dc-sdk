@@ -6,9 +6,9 @@ cd "$ROOT"
 KOS_COMMIT=b98aac9e9c4feccf896642d0986ff2d0e9e3d13a
 MODEL_SHA=13f4516ea350fb8bdba290fd867f286d61ca0a62441f33753b8a07f7295a0b8d
 FLYCAST_SHA=5b9f8a636a6acb8446bc78fe96650d8cb8233ac9f8ce69665dab3f39a1cbaae1
-BRANCH=feat/dc-ml-12-r6-4-kallistios-build
+BRANCH=feat/dc-ml-12-r6-5-kos-build-acceptance
 ART=artifacts; LOG=$ART/logs; REPORT=$ART/build-report.json
-JOBS=2; OFFLINE=0; SKIP_EMULATOR=0; KEEP_GOING=0; YES=0; ACTION=; FAILED=0; BLOCKED=0
+JOBS=2; OFFLINE=0; SKIP_EMULATOR=0; KEEP_GOING=0; YES=0; ACTION=; FAIL=0; BLOCKED=0
 CURRENT_STAGE=setup
 mkdir -p "$LOG" "$ART/toolchain" "$ART/kallistiOS" "$ART/original-demo" "$ART/dcml12-neural-demo" "$ART/training" "$ART/deployment"
 : > "$ART/stages.tsv"
@@ -23,15 +23,15 @@ EOF
 }
 log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*"; }
 write_report() {
- python3 - "$REPORT.tmp" "$ART/stages.tsv" "$FAILED" "$BLOCKED" <<'PY'
+ python3 - "$REPORT.tmp" "$ART/stages.tsv" "$FAIL" "$BLOCKED" <<'PY'
 import json,pathlib,sys
 out,source,failed,blocked=sys.argv[1:]
 rows=[]
 for line in pathlib.Path(source).read_text().splitlines():
  f=line.split("\t")
  if len(f)==5: rows.append({"id":f[0],"name":f[1],"status":f[2],"exit_code":int(f[3]),"duration_seconds":int(f[4])})
-status="FAILED" if int(failed) else ("BLOCKED" if int(blocked) else "PASSED")
-pathlib.Path(out).write_text(json.dumps({"milestone":"DC-ML-12-R6.4","repository":"ljrseals-dev/dc-sdk","branch":"feat/dc-ml-12-r6-4-kallistios-build","overall_status":status,"stages":rows},indent=2)+"\n")
+status="FAIL" if int(failed) else ("BLOCKED" if int(blocked) else "PASS")
+pathlib.Path(out).write_text(json.dumps({"milestone":"DC-ML-12-R6.5","repository":"ljrseals-dev/dc-sdk","branch":"feat/dc-ml-12-r6-5-kos-build-acceptance","overall_status":status,"stages":rows},indent=2)+"\n")
 PY
  mv -f "$REPORT.tmp" "$REPORT"
 }
@@ -40,7 +40,7 @@ trap 'rc=$?; if (( rc != 0 )); then write_report; fi' EXIT
 record() { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" >> "$ART/stages.tsv"; }
 stage() {
  id=$1; name=$2; shift 2; CURRENT_STAGE=$id-$name; start=$(date +%s); log "START $CURRENT_STAGE"
- if "$@" > "$LOG/$id.log" 2>&1; then rc=0; status=PASSED; else rc=$?; if test "$rc" = 125; then status=BLOCKED; BLOCKED=1; else status=FAILED; FAILED=1; fi; fi
+ if "$@" > "$LOG/$id.log" 2>&1; then rc=0; status=PASS; else rc=$?; if test "$rc" = 125; then status=BLOCKED; BLOCKED=1; else status=FAIL; FAIL=1; fi; fi
  cat "$LOG/$id.log"; elapsed=$(( $(date +%s)-start )); record "$id" "$name" "$status" "$rc" "$elapsed"; log "$status $CURRENT_STAGE"
  return "$rc"
 }
@@ -85,7 +85,8 @@ submodule_verify() {
 configure_kos_env() {
  KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
  DC_ARM_BASE=/opt/toolchains/dc/arm-eabi; DC_TOOLS_BASE=/opt/toolchains/dc/bin
- export KOS_BASE KOS_CC_BASE DC_ARM_BASE DC_TOOLS_BASE
+ KOS_SUBARCH="${KOS_SUBARCH:-pristine}"
+ export KOS_BASE KOS_CC_BASE DC_ARM_BASE DC_TOOLS_BASE KOS_SUBARCH
  sample="$KOS_BASE/doc/environ.sh.sample"
  test -s "$sample" || { echo "missing pinned KallistiOS environment template: $sample"; return 1; }
  cp "$sample" "$KOS_BASE/environ.sh"
@@ -100,43 +101,68 @@ configure_kos_env() {
  test "$KOS_ARCH" = dreamcast
  test "$KOS_CC_PREFIX" = sh-elf
  test "$KOS_SH4_PRECISION" = -m4-single
+ test "$KOS_SUBARCH" = pristine -o "$KOS_SUBARCH" = naomi
 }
 bootstrap() {
  KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
  export KOS_BASE KOS_CC_BASE JOBS
- if test "$OFFLINE" = 1; then test -x "$KOS_CC_BASE/bin/sh-elf-gcc" || { echo "offline: SH-4 compiler unavailable"; return 125; }
- else bash toolchain/dc-chain/bootstrap-sh4.sh; fi
+ if test "$OFFLINE" = 1; then
+  test -x "$KOS_CC_BASE/bin/sh-elf-gcc" || { echo "offline: SH-4 compiler unavailable; no downloads attempted"; return 125; }
+ else
+  bash toolchain/dc-chain/bootstrap-sh4.sh
+ fi
  export PATH="$KOS_CC_BASE/bin:$PATH"
- test "$(sh-elf-gcc -dumpfullversion -dumpversion)" = 13.2.0
- test "$(sh-elf-gcc -dumpmachine)" = sh-elf
- for t in sh-elf-gcc sh-elf-g++ sh-elf-ld sh-elf-ar sh-elf-nm sh-elf-readelf sh-elf-objdump sh-elf-size; do command -v "$t"; sha256sum "$(command -v "$t")"; done > "$ART/toolchain/toolchain-manifest.txt"
- sh-elf-gcc --version > "$ART/toolchain/gcc-version.txt"; sh-elf-as --version > "$ART/toolchain/binutils-version.txt"; sh-elf-gcc -dumpmachine > "$ART/toolchain/target-triplet.txt"
+ gcc_version="$(sh-elf-gcc -dumpfullversion -dumpversion)"
+ target="$(sh-elf-gcc -dumpmachine)"
+ ld_version="$(sh-elf-ld --version | sed -n '1p')"
+ test "$gcc_version" = 13.2.0 || { echo "expected GCC 13.2.0, got $gcc_version"; return 1; }
+ test "$target" = sh-elf || { echo "expected sh-elf target, got $target"; return 1; }
+ printf '%s\n' "$ld_version" | grep -Eq 'GNU ld .* 2\.43$' || { echo "expected Binutils 2.43, got: $ld_version"; return 1; }
+ for t in sh-elf-gcc sh-elf-g++ sh-elf-ld sh-elf-ar sh-elf-nm sh-elf-readelf sh-elf-objdump sh-elf-size; do
+  tool_path="$(command -v "$t")"; test -x "$tool_path"; printf '%s ' "$t"; sha256sum "$tool_path"
+ done > "$ART/toolchain/toolchain-manifest.txt"
+ sh-elf-gcc --version > "$ART/toolchain/gcc-version.txt"
+ sh-elf-ld --version > "$ART/toolchain/binutils-version.txt"
+ sh-elf-gcc -dumpmachine > "$ART/toolchain/target-triplet.txt"
+ sh-elf-gcc -print-multi-lib > "$ART/toolchain/multilibs.txt"
+ sh-elf-gcc -print-multi-directory > "$ART/toolchain/selected-multilib.txt"
+ grep -q 'm4-single' "$ART/toolchain/multilibs.txt" || { echo "m4-single multilib unavailable"; return 1; }
  mkdir -p "$ART/toolchain/sh4-smoke-test"
  smoke="$ART/toolchain/sh4-smoke-test"
  printf '#include <stdint.h>\nvolatile uint32_t dcml12_sh4_smoke_value=0x12345678u;\nuint32_t dcml12_sh4_smoke_test(uint32_t x){return x^dcml12_sh4_smoke_value;}\n' > "$smoke/smoke-test.c"
- printf '%q ' sh-elf-gcc -m4-single -std=c11 -Wall -Wextra -Werror -c "$smoke/smoke-test.c" -o "$smoke/smoke-test.o" > "$smoke/compiler-command.txt"; printf '\n' >> "$smoke/compiler-command.txt"
+ printf '%q ' sh-elf-gcc -m4-single -std=c11 -Wall -Wextra -Werror -c "$smoke/smoke-test.c" -o "$smoke/smoke-test.o" > "$smoke/compiler-command.txt"
+ printf '\n' >> "$smoke/compiler-command.txt"
  sh-elf-gcc -m4-single -std=c11 -Wall -Wextra -Werror -c "$smoke/smoke-test.c" -o "$smoke/smoke-test.o"
  sh-elf-readelf -h "$smoke/smoke-test.o" > "$smoke/elf-header.txt"
  grep -Eq 'Machine:.*SuperH' "$smoke/elf-header.txt"
+ grep -Eiq 'Flags:.*sh4' "$smoke/elf-header.txt"
  sh-elf-readelf -S "$smoke/smoke-test.o" > "$smoke/elf-sections.txt"
  sh-elf-readelf -s "$smoke/smoke-test.o" > "$smoke/elf-symbols.txt"
- sh-elf-readelf -A "$smoke/smoke-test.o" > "$smoke/abi.txt"
+ sh-elf-readelf -A "$smoke/smoke-test.o" > "$smoke/abi-attributes.txt"
  sh-elf-objdump -d "$smoke/smoke-test.o" > "$smoke/disassembly.txt"
  grep -q 'dcml12_sh4_smoke_test' "$smoke/elf-symbols.txt"
+ grep -q 'dcml12_sh4_smoke_value' "$smoke/elf-symbols.txt"
  sha256sum "$smoke/smoke-test.o" > "$smoke/object.sha256"
  libc="$(sh-elf-gcc -print-file-name=libc.a)"
  test -s "$libc" || { echo "Newlib libc archive missing: $libc"; return 1; }
+ sh-elf-objdump -f "$libc" > "$ART/toolchain/newlib-libc-object-formats.txt"
+ grep -q 'architecture: sh' "$ART/toolchain/newlib-libc-object-formats.txt" || { echo "Newlib archive has no SH objects"; return 1; }
  printf '%s\n' "$libc" > "$ART/toolchain/newlib-libc-path.txt"
  sha256sum "$libc" > "$ART/toolchain/newlib-libc.sha256"
- sh-elf-gcc -print-multi-lib > "$ART/toolchain/multilibs.txt"
- sh-elf-gcc -print-multi-directory > "$ART/toolchain/selected-multilib.txt"
- python3 - "$ART/toolchain/toolchain-report.json" "$libc" "$smoke/smoke-test.o" <<'PY'
+ python3 - "$ART/toolchain/sh4-smoke-test/verification-report.json" "$gcc_version" "$ld_version" "$target" "$libc" "$smoke/smoke-test.o" <<'PY'
 import hashlib,json,pathlib,subprocess,sys
-out,libc,obj=sys.argv[1:]; p=lambda x: pathlib.Path(x)
-def sha(x): return hashlib.sha256(p(x).read_bytes()).hexdigest()
-d={"gcc":subprocess.check_output(["sh-elf-gcc","-dumpfullversion","-dumpversion"],text=True).strip(),"target":subprocess.check_output(["sh-elf-gcc","-dumpmachine"],text=True).strip(),"binutils":subprocess.check_output(["sh-elf-ld","--version"],text=True).splitlines()[0],"newlib_libc":str(p(libc).resolve()),"newlib_libc_sha256":sha(libc),"smoke_object_sha256":sha(obj),"smoke_object_bytes":p(obj).stat().st_size}
-p(out).write_text(json.dumps(d,indent=2)+"\\n")
+out,gcc,binutils,target,libc,obj=sys.argv[1:]
+def sha(path): return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+p=pathlib.Path(out)
+data={"status":"PASS","gcc":gcc,"binutils":binutils,"target":target,
+ "newlib_libc":str(pathlib.Path(libc).resolve()),"newlib_libc_sha256":sha(libc),
+ "smoke_object":str(pathlib.Path(obj).resolve()),"smoke_object_sha256":sha(obj),
+ "smoke_object_bytes":pathlib.Path(obj).stat().st_size,
+ "elf_header":subprocess.check_output(["sh-elf-readelf","-h",obj],text=True),
+ "multilibs":subprocess.check_output(["sh-elf-gcc","-print-multi-lib"],text=True)}
+p.write_text(json.dumps(data,indent=2)+"\n")
 PY
+ cp "$ART/toolchain/sh4-smoke-test/verification-report.json" "$ART/toolchain/toolchain-report.json"
 }
 kos_build() {
  configure_kos_env
@@ -215,7 +241,7 @@ emulate() {
  test -s "$ART/dcml12-neural-demo/neural-demo.elf"; has xvfb-run || { echo "Xvfb unavailable"; return 125; }
  set +e; APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a timeout --signal=INT --kill-after=10 120 "$bin" -config Debug:SerialConsoleEnabled=yes "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/emulator.log" 2>&1; rc=$?; set -e
  printf '%s\n' "$rc" > "$ART/dcml12-neural-demo/emulator.exit"; has import || { echo "ImageMagick import unavailable"; return 125; }; import -window root "$ART/dcml12-neural-demo/screenshot.png"
- grep -E '^(DC-ML-12-R6.4|KallistiOS initialized:|SH-4 application initialized:|SCIF serial output:|DNM1 validation:|DNM1 SHA-256:|Neural inference:|Evaluation environments:|Completed episodes:|Successful episodes:|Failed episodes:|Success percentage:|Total reward centi:|Mean reward centi:|Mean episode length:|Inference calls:|Environment transitions:|Evaluation duration:|Inference latency|Environment step latency|DC-ML-12 ACCEPTANCE:)' "$ART/dcml12-neural-demo/emulator.log" > "$ART/dcml12-neural-demo/serial.log"
+ grep -E '^(DC-ML-12-R6.5|KallistiOS initialized:|SH-4 application initialized:|SCIF serial output:|DNM1 validation:|DNM1 SHA-256:|Neural inference:|Evaluation environments:|Completed episodes:|Successful episodes:|Failed episodes:|Success percentage:|Total reward centi:|Mean reward centi:|Mean episode length:|Inference calls:|Environment transitions:|Evaluation duration:|Inference latency|Environment step latency|DC-ML-12 ACCEPTANCE:)' "$ART/dcml12-neural-demo/emulator.log" > "$ART/dcml12-neural-demo/serial.log"
  python3 tools/dcml12/acceptance_parser.py --serial "$ART/dcml12-neural-demo/serial.log" --emulator-log "$ART/dcml12-neural-demo/emulator.log" --exit-code "$rc" --screenshot "$ART/dcml12-neural-demo/screenshot.png" --elf "$ART/dcml12-neural-demo/neural-demo.elf" --flycast-version-file "$ART/dcml12-neural-demo/flycast-version.txt" --flycast-sha256-file "$ART/dcml12-neural-demo/flycast.sha256" --model-sha256-file "$ART/dcml12-neural-demo/model.sha256" --output "$ART/dcml12-neural-demo/acceptance-report.json"
 }
 package() {
@@ -226,7 +252,7 @@ package() {
 import hashlib,json,pathlib,subprocess,sys
 out,root,kos=sys.argv[1:]; root=pathlib.Path(root)
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else "NOT MEASURED"
-doc={"milestone":"DC-ML-12-R6.4","repository":"ljrseals-dev/dc-sdk","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),"branch":subprocess.check_output(["git","branch","--show-current"],cwd=root,text=True).strip(),"kallistiOS_commit":kos,"model_sha256":sha(root/"artifacts/dcml12-neural-demo/model.dnm1"),"original_elf_sha256":sha(root/"artifacts/original-demo/original-demo.elf"),"neural_elf_sha256":sha(root/"artifacts/dcml12-neural-demo/neural-demo.elf"),"flycast_sha256":sha(root/"artifacts/dcml12-neural-demo/Flycast.AppImage"),"physical_hardware_acceptance":"BLOCKED — physical Dreamcast hardware not available for acceptance testing"}
+doc={"milestone":"DC-ML-12-R6.5","repository":"ljrseals-dev/dc-sdk","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),"branch":subprocess.check_output(["git","branch","--show-current"],cwd=root,text=True).strip(),"kallistiOS_commit":kos,"model_sha256":sha(root/"artifacts/dcml12-neural-demo/model.dnm1"),"original_elf_sha256":sha(root/"artifacts/original-demo/original-demo.elf"),"neural_elf_sha256":sha(root/"artifacts/dcml12-neural-demo/neural-demo.elf"),"flycast_sha256":sha(root/"artifacts/dcml12-neural-demo/Flycast.AppImage"),"physical_hardware_acceptance":"BLOCKED — physical Dreamcast hardware not available for acceptance testing"}
 pathlib.Path(out).write_text(json.dumps(doc,indent=2)+"\n")
 PY
 }
