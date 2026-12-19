@@ -106,8 +106,6 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         self.assertIn("TICK_RESOLUTION_NS=80", self.script_text)
         self.assertIn("ADAPTER=NOT_REQUIRED", self.script_text)
 
-if __name__ == "__main__":
-    unittest.main()
 
     def test_stable_profile_pins_all_three_toolchain_components(self):
         self.assertIn("sh_binutils_ver=2.43", self.script_text)
@@ -119,3 +117,6 @@ if __name__ == "__main__":
         self.assertIn("member_count", self.script_text)
         self.assertIn("sh_member_count", self.script_text)
         self.assertNotIn("|| true", self.script_text)
+
+if __name__ == "__main__":
+    unittest.main()
