@@ -193,6 +193,10 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         self.assertIn("! -path './logs/*'", self.script_text)
         self.assertIn("! -name 'stages.tsv'", self.script_text)
         self.assertIn("! -name 'build-report.json'", self.script_text)
+    def test_generated_kos_environment_is_preserved_and_hashed(self):
+        self.assertIn('cp "$KOS_BASE/environ.sh" "$ART/kallistiOS/environ.sh"', self.script_text)
+        self.assertIn("KOS_ENVIRON_SHA256", self.script_text)
+        self.assertIn("KOS_INC_PATHS_CPP=%s", self.script_text)
 
 if __name__ == "__main__":
     unittest.main()
