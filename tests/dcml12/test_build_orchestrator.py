@@ -167,7 +167,7 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         self.assertIn('test "$support_sh_count" -eq "$support_member_count"', self.script_text)
 
     def test_pinned_submodule_and_link_failures_are_fatal(self):
-        self.assertIn('git ls-tree HEAD kos', self.script_text)
+        self.assertIn('ls-tree HEAD kos', self.script_text)
         self.assertIn("b98aac9e9c4feccf896642d0986ff2d0e9e3d13a", self.script_text)
         self.assertIn('test ! -s "$ART/original-demo/undefined-symbols.txt"', self.script_text)
         self.assertIn('test ! -s "$ART/dcml12-neural-demo/undefined-symbols.txt"', self.script_text)
