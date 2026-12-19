@@ -86,7 +86,9 @@ configure_kos_env() {
  KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
  DC_ARM_BASE=/opt/toolchains/dc/arm-eabi; DC_TOOLS_BASE=/opt/toolchains/dc/bin
  KOS_SUBARCH="${KOS_SUBARCH:-pristine}"
- export KOS_BASE KOS_CC_BASE DC_ARM_BASE DC_TOOLS_BASE KOS_SUBARCH
+ KOS_CPPFLAGS="${KOS_CPPFLAGS:-}"
+ KOS_INC_PATHS_CPP="${KOS_INC_PATHS_CPP:-}"
+ export KOS_BASE KOS_CC_BASE DC_ARM_BASE DC_TOOLS_BASE KOS_SUBARCH KOS_CPPFLAGS KOS_INC_PATHS_CPP
  sample="$KOS_BASE/doc/environ.sh.sample"
  test -s "$sample" || { echo "missing pinned KallistiOS environment template: $sample"; return 1; }
  cp "$sample" "$KOS_BASE/environ.sh"
