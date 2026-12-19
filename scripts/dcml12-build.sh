@@ -55,7 +55,7 @@ stage() {
   09) report="$ART/kallistiOS/kos-archive-report.json" ;;
   10) report="$ART/original-demo/build-report.json" ;;
   11) report="$ART/dcml12-neural-demo/build-report.json" ;;
-  13|15) report="$ART/deployment/deployment-manifest.json" ;;
+  15) report="$ART/deployment/deployment-manifest.json" ;;
   14) report="$ART/emulator/acceptance-report.json" ;;
   *) report="" ;;
  esac
