@@ -133,6 +133,8 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         workflow = self.workflow_text
         self.assertIn("actions/cache/restore@", workflow)
         self.assertIn("actions/cache/save@", workflow)
+        self.assertIn("toolchain-cacheable", workflow)
+        self.assertIn("steps.toolchain-cacheable.outcome == 'success'", workflow)
         self.assertIn("b98aac9e9c4feccf896642d0986ff2d0e9e3d13a", workflow)
         self.assertIn("/opt/toolchains/dc/sh-elf", workflow)
     def test_exact_dnm1_bytes_must_be_embedded_in_neural_elf(self):
