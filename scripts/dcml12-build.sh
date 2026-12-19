@@ -204,11 +204,11 @@ kos_build() {
   cmp "$arm_dir/stream.drv.prebuilt" "$arm_dir/stream.drv"
   arm_source_sha256="$(sha256sum "$arm_dir/stream.drv.prebuilt" | awk '{print $1}')"
  fi
- python3 - "$ART/kallistiOS/arm7-firmware-report.json" "$arm_mode" "$arm_version" "$arm_dir/stream.drv" "$arm_source_sha256" <<'PY'
+ python3 - "$ART/kallistiOS/arm7-firmware-report.json" "$arm_mode" "$arm_version" "$arm_dir/stream.drv" "$arm_source_sha256" "$ARM7_BINUTILS_VERSION" <<'PY'
 import hashlib,json,pathlib,sys
-out,mode,version,firmware,source_sha=sys.argv[1:]
+out,mode,version,firmware,source_sha,binutils_version=sys.argv[1:]
 p=pathlib.Path(firmware)
-doc={"status":"PASS","mode":mode,"compiler_version":version,
+doc={"status":"PASS","mode":mode,"compiler_version":version,"binutils_version":binutils_version,
  "firmware_path":str(p.resolve()),"firmware_bytes":p.stat().st_size,
  "firmware_sha256":hashlib.sha256(p.read_bytes()).hexdigest(),
  "prebuilt_source_sha256":source_sha}
