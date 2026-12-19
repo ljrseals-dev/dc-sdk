@@ -147,6 +147,9 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         self.assertIn("original ELF map does not prove Newlib linkage", self.script_text)
         self.assertIn("neural ELF map does not prove Newlib linkage", self.script_text)
         self.assertIn("libgcc.a", self.script_text)
+    def test_kos_optional_cpp_include_variables_are_initialized(self):
+        self.assertIn('KOS_CPPFLAGS="${KOS_CPPFLAGS:-}"', self.script_text)
+        self.assertIn('KOS_INC_PATHS_CPP="${KOS_INC_PATHS_CPP:-}"', self.script_text)
 
 if __name__ == "__main__":
     unittest.main()
