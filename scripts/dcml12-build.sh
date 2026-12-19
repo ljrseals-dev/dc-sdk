@@ -6,7 +6,7 @@ cd "$ROOT"
 KOS_COMMIT=b98aac9e9c4feccf896642d0986ff2d0e9e3d13a
 MODEL_SHA=13f4516ea350fb8bdba290fd867f286d61ca0a62441f33753b8a07f7295a0b8d
 FLYCAST_SHA=5b9f8a636a6acb8446bc78fe96650d8cb8233ac9f8ce69665dab3f39a1cbaae1
-BRANCH=feat/dc-ml-12-r6-3-build-completion
+BRANCH=feat/dc-ml-12-r6-4-kallistios-build
 ART=artifacts; LOG=$ART/logs; REPORT=$ART/build-report.json
 JOBS=2; OFFLINE=0; SKIP_EMULATOR=0; KEEP_GOING=0; YES=0; ACTION=; FAILED=0; BLOCKED=0
 CURRENT_STAGE=setup
@@ -31,7 +31,7 @@ for line in pathlib.Path(source).read_text().splitlines():
  f=line.split("\t")
  if len(f)==5: rows.append({"id":f[0],"name":f[1],"status":f[2],"exit_code":int(f[3]),"duration_seconds":int(f[4])})
 status="FAILED" if int(failed) else ("BLOCKED" if int(blocked) else "PASSED")
-pathlib.Path(out).write_text(json.dumps({"milestone":"DC-ML-12-R6.3","repository":"ljrseals-dev/dc-sdk","branch":"feat/dc-ml-12-r6-3-build-completion","overall_status":status,"stages":rows},indent=2)+"\n")
+pathlib.Path(out).write_text(json.dumps({"milestone":"DC-ML-12-R6.4","repository":"ljrseals-dev/dc-sdk","branch":"feat/dc-ml-12-r6-4-kallistios-build","overall_status":status,"stages":rows},indent=2)+"\n")
 PY
  mv -f "$REPORT.tmp" "$REPORT"
 }
@@ -176,7 +176,7 @@ emulate() {
  test -s "$ART/dcml12-neural-demo/neural-demo.elf"; has xvfb-run || { echo "Xvfb unavailable"; return 125; }
  set +e; APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a timeout --signal=INT --kill-after=10 120 "$bin" -config Debug:SerialConsoleEnabled=yes "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/emulator.log" 2>&1; rc=$?; set -e
  printf '%s\n' "$rc" > "$ART/dcml12-neural-demo/emulator.exit"; has import || { echo "ImageMagick import unavailable"; return 125; }; import -window root "$ART/dcml12-neural-demo/screenshot.png"
- grep -E '^(DC-ML-12-R6.3|KallistiOS initialized:|SH-4 application initialized:|SCIF serial output:|DNM1 validation:|DNM1 SHA-256:|Neural inference:|Evaluation environments:|Completed episodes:|Successful episodes:|Failed episodes:|Success percentage:|Total reward centi:|Mean reward centi:|Mean episode length:|Inference calls:|Environment transitions:|Evaluation duration:|Inference latency|Environment step latency|DC-ML-12 ACCEPTANCE:)' "$ART/dcml12-neural-demo/emulator.log" > "$ART/dcml12-neural-demo/serial.log"
+ grep -E '^(DC-ML-12-R6.4|KallistiOS initialized:|SH-4 application initialized:|SCIF serial output:|DNM1 validation:|DNM1 SHA-256:|Neural inference:|Evaluation environments:|Completed episodes:|Successful episodes:|Failed episodes:|Success percentage:|Total reward centi:|Mean reward centi:|Mean episode length:|Inference calls:|Environment transitions:|Evaluation duration:|Inference latency|Environment step latency|DC-ML-12 ACCEPTANCE:)' "$ART/dcml12-neural-demo/emulator.log" > "$ART/dcml12-neural-demo/serial.log"
  python3 tools/dcml12/acceptance_parser.py --serial "$ART/dcml12-neural-demo/serial.log" --emulator-log "$ART/dcml12-neural-demo/emulator.log" --exit-code "$rc" --screenshot "$ART/dcml12-neural-demo/screenshot.png" --elf "$ART/dcml12-neural-demo/neural-demo.elf" --flycast-version-file "$ART/dcml12-neural-demo/flycast-version.txt" --flycast-sha256-file "$ART/dcml12-neural-demo/flycast.sha256" --model-sha256-file "$ART/dcml12-neural-demo/model.sha256" --output "$ART/dcml12-neural-demo/acceptance-report.json"
 }
 package() {
@@ -187,7 +187,7 @@ package() {
 import hashlib,json,pathlib,subprocess,sys
 out,root,kos=sys.argv[1:]; root=pathlib.Path(root)
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else "NOT MEASURED"
-doc={"milestone":"DC-ML-12-R6.3","repository":"ljrseals-dev/dc-sdk","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),"branch":subprocess.check_output(["git","branch","--show-current"],cwd=root,text=True).strip(),"kallistiOS_commit":kos,"model_sha256":sha(root/"artifacts/dcml12-neural-demo/model.dnm1"),"original_elf_sha256":sha(root/"artifacts/original-demo/original-demo.elf"),"neural_elf_sha256":sha(root/"artifacts/dcml12-neural-demo/neural-demo.elf"),"flycast_sha256":sha(root/"artifacts/dcml12-neural-demo/Flycast.AppImage"),"physical_hardware_acceptance":"BLOCKED — physical Dreamcast hardware not available for acceptance testing"}
+doc={"milestone":"DC-ML-12-R6.4","repository":"ljrseals-dev/dc-sdk","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),"branch":subprocess.check_output(["git","branch","--show-current"],cwd=root,text=True).strip(),"kallistiOS_commit":kos,"model_sha256":sha(root/"artifacts/dcml12-neural-demo/model.dnm1"),"original_elf_sha256":sha(root/"artifacts/original-demo/original-demo.elf"),"neural_elf_sha256":sha(root/"artifacts/dcml12-neural-demo/neural-demo.elf"),"flycast_sha256":sha(root/"artifacts/dcml12-neural-demo/Flycast.AppImage"),"physical_hardware_acceptance":"BLOCKED — physical Dreamcast hardware not available for acceptance testing"}
 pathlib.Path(out).write_text(json.dumps(doc,indent=2)+"\n")
 PY
 }
