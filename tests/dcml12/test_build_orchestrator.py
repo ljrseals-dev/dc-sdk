@@ -117,6 +117,10 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         self.assertIn("member_count", self.script_text)
         self.assertIn("sh_member_count", self.script_text)
         self.assertNotIn("|| true", self.script_text)
+    def test_stage_actions_run_in_fail_fast_child_shells(self):
+        self.assertIn("bash -c 'set -Eeuo pipefail; \"$@\"", self.script_text)
+        self.assertIn("export -f configure_kos_env bootstrap kos_build", self.script_text)
+
 
 if __name__ == "__main__":
     unittest.main()
