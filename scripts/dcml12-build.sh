@@ -102,7 +102,15 @@ configure_kos_env() {
  test "$KOS_CC_PREFIX" = sh-elf
  test "$KOS_SH4_PRECISION" = -m4-single
  test "$KOS_SUBARCH" = pristine -o "$KOS_SUBARCH" = naomi
- printf 'KOS_BASE=%s\nKOS_CC_BASE=%s\nKOS_ARCH=%s\nKOS_SUBARCH=%s\nKOS_CC_PREFIX=%s\nKOS_SH4_PRECISION=%s\n' "$KOS_BASE" "$KOS_CC_BASE" "$KOS_ARCH" "$KOS_SUBARCH" "$KOS_CC_PREFIX" "$KOS_SH4_PRECISION" > "$ART/kallistiOS/kos-environment.txt"
+ if test -x "$DC_ARM_CC"; then
+  ARM7_BUILD_MODE=compiler
+  ARM7_COMPILER_VERSION="$("$DC_ARM_CC" -dumpfullversion -dumpversion)"
+ else
+  ARM7_BUILD_MODE=prebuilt-firmware
+  ARM7_COMPILER_VERSION=NOT_AVAILABLE
+  test -s "$KOS_BASE/kernel/arch/dreamcast/sound/arm/stream.drv.prebuilt" || { echo "ARM7 compiler unavailable and pinned AICA firmware fallback missing"; return 1; }
+ fi
+ printf 'KOS_BASE=%s\nKOS_CC_BASE=%s\nKOS_ARCH=%s\nKOS_SUBARCH=%s\nKOS_CC_PREFIX=%s\nKOS_SH4_PRECISION=%s\nDC_ARM_CC=%s\nARM7_BUILD_MODE=%s\nARM7_COMPILER_VERSION=%s\n' "$KOS_BASE" "$KOS_CC_BASE" "$KOS_ARCH" "$KOS_SUBARCH" "$KOS_CC_PREFIX" "$KOS_SH4_PRECISION" "$DC_ARM_CC" "$ARM7_BUILD_MODE" "$ARM7_COMPILER_VERSION" > "$ART/kallistiOS/kos-environment.txt"
 }
 bootstrap() {
  KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
@@ -185,6 +193,28 @@ kos_build() {
  configure_kos_env
  test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "$KOS_COMMIT"
  make -C "$KOS_BASE" -j"$JOBS" 2>&1 | tee "$ART/kallistiOS/kos-build.log"
+ arm_dir="$KOS_BASE/kernel/arch/dreamcast/sound/arm"
+ test -s "$arm_dir/stream.drv" || { echo "KallistiOS AICA/ARM7 firmware output missing"; return 1; }
+ if test -x "$DC_ARM_CC"; then
+  arm_mode=compiler
+  arm_version="$("$DC_ARM_CC" -dumpfullversion -dumpversion)"
+  arm_source_sha256=NOT_APPLICABLE
+ else
+  arm_mode=prebuilt-firmware
+  arm_version=NOT_AVAILABLE
+  cmp "$arm_dir/stream.drv.prebuilt" "$arm_dir/stream.drv"
+  arm_source_sha256="$(sha256sum "$arm_dir/stream.drv.prebuilt" | awk '{print $1}')"
+ fi
+ python3 - "$ART/kallistiOS/arm7-firmware-report.json" "$arm_mode" "$arm_version" "$arm_dir/stream.drv" "$arm_source_sha256" <<'PY'
+import hashlib,json,pathlib,sys
+out,mode,version,firmware,source_sha=sys.argv[1:]
+p=pathlib.Path(firmware)
+doc={"status":"PASS","mode":mode,"compiler_version":version,
+ "firmware_path":str(p.resolve()),"firmware_bytes":p.stat().st_size,
+ "firmware_sha256":hashlib.sha256(p.read_bytes()).hexdigest(),
+ "prebuilt_source_sha256":source_sha}
+pathlib.Path(out).write_text(json.dumps(doc,indent=2)+"\n")
+PY
  archive="$KOS_BASE/lib/dreamcast/libkallisti.a"
  test -s "$archive" || { echo "missing or empty KallistiOS primary archive: $archive"; return 1; }
  sh-elf-ar t "$archive" > "$ART/kallistiOS/kos-archive-members.txt"
