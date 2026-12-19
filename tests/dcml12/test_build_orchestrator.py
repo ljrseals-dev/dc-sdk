@@ -70,7 +70,7 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         self.assertIn("b98aac9e9c4feccf896642d0986ff2d0e9e3d13a", self.script_text)
 
     def test_kos_subarchitecture_has_a_safe_default(self):
-        self.assertIn('KOS_SUBARCH="${KOS_SUBARCH:-pristine}"', self.script_text)
+        self.assertIn("KOS_SUBARCH=pristine", self.script_text)
         self.assertIn('test "$KOS_ARCH" = dreamcast', self.script_text)
         self.assertIn('test "$KOS_CC_PREFIX" = sh-elf', self.script_text)
         self.assertIn('test "$KOS_SH4_PRECISION" = -m4-single', self.script_text)
