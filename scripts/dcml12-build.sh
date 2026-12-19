@@ -158,14 +158,20 @@ bootstrap() {
  printf '%s\n' "$libc" > "$ART/toolchain/newlib-libc-path.txt"
  sha256sum "$libc" > "$ART/toolchain/newlib-libc.sha256"
  printf '4.3.0.20230120\n' > "$ART/toolchain/newlib-version.txt"
- python3 - "$ART/toolchain/sh4-smoke-test/verification-report.json" "$gcc_version" "$ld_version" "$target" "$libc" "$smoke/smoke-test.o" "$profile" <<'PY'
+ python3 - "$ART/toolchain/sh4-smoke-test/verification-report.json" "$gcc_version" "$ld_version" "$target" "$libc" "$smoke/smoke-test.o" "$profile" "$ART/toolchain/toolchain-manifest.txt" <<'PY'
 import hashlib,json,pathlib,subprocess,sys
-out,gcc,binutils,target,libc,obj,profile=sys.argv[1:]
+out,gcc,binutils,target,libc,obj,profile,manifest=sys.argv[1:]
 def sha(path): return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+tools={}
+for line in pathlib.Path(manifest).read_text().splitlines():
+    fields=line.split()
+    if len(fields)==3:
+        tools[fields[0]]={"sha256":fields[1],"path":fields[2]}
 p=pathlib.Path(out)
 data={"status":"PASS","gcc":gcc,"binutils":binutils,"target":target,
  "newlib_version":"4.3.0.20230120","stable_profile":str(pathlib.Path(profile).resolve()),
  "newlib_libc":str(pathlib.Path(libc).resolve()),"newlib_libc_sha256":sha(libc),
+ "tool_binaries":tools,
  "smoke_object":str(pathlib.Path(obj).resolve()),"smoke_object_sha256":sha(obj),
  "smoke_object_bytes":pathlib.Path(obj).stat().st_size,
  "elf_header":subprocess.check_output(["sh-elf-readelf","-h",obj],text=True),
