@@ -160,7 +160,7 @@ bootstrap() {
  grep -q 'dcml12_sh4_smoke_test' "$smoke/elf-symbols.txt"
  grep -q 'dcml12_sh4_smoke_value' "$smoke/elf-symbols.txt"
  sha256sum "$smoke/smoke-test.o" > "$smoke/object.sha256"
- libc="$(sh-elf-gcc -print-file-name=libc.a)"
+ libc="$("$KOS_CC" "${sh4_flags[@]}" -print-file-name=libc.a)"
  test -s "$libc" || { echo "Newlib libc archive missing: $libc"; return 1; }
  sh-elf-objdump -f "$libc" > "$ART/toolchain/newlib-libc-object-formats.txt"
  grep -q 'architecture: sh' "$ART/toolchain/newlib-libc-object-formats.txt" || { echo "Newlib archive has no SH objects"; return 1; }
