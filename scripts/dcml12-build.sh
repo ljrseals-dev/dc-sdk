@@ -461,6 +461,7 @@ package() {
  test -s "$ART/dcml12-neural-demo/model.dnm1"
  cp "$ART/kallistiOS/kos-archive-report.json" "$ART/deployment/kallistiOS-build-manifest.json"
  cp "$ART/kallistiOS/arm7-firmware-report.json" "$ART/deployment/arm7-firmware-manifest.json"
+ cp "$ART/kallistiOS/supporting-library-report.json" "$ART/deployment/supporting-library-manifest.json"
  cp "$ART/dcml12-neural-demo/timer-api-verification.txt" "$ART/deployment/timer-api-verification.txt"
  cp "$ART/toolchain/toolchain-report.json" "$ART/deployment/toolchain-manifest.json"
  cp "$ART/original-demo/build-report.json" "$ART/deployment/original-demo-build.json"
