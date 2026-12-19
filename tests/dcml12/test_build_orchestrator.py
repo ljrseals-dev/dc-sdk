@@ -150,6 +150,34 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
     def test_kos_optional_cpp_include_variables_are_initialized(self):
         self.assertIn('KOS_CPPFLAGS="${KOS_CPPFLAGS:-}"', self.script_text)
         self.assertIn('KOS_INC_PATHS_CPP="${KOS_INC_PATHS_CPP:-}"', self.script_text)
+    def test_missing_or_wrong_toolchain_cannot_be_accepted(self):
+        self.assertIn('test -x "$KOS_CC_BASE/bin/$tool" || toolchain_ready=0', self.script_text)
+        self.assertIn('test "$gcc_cached" = 13.2.0 || toolchain_ready=0', self.script_text)
+        self.assertIn('test "$target_cached" = sh-elf || toolchain_ready=0', self.script_text)
+        self.assertIn('test -s "$cached_libc" || toolchain_ready=0', self.script_text)
+
+    def test_newlib_version_and_archive_are_verified(self):
+        self.assertIn("newlib_ver=4.3.0.20230120", self.script_text)
+        self.assertIn('libc="$("$KOS_CC" "${sh4_flags[@]}" -print-file-name=libc.a)"', self.script_text)
+        self.assertIn('test -s "$libc"', self.script_text)
+
+    def test_static_archive_architecture_is_checked_member_by_member(self):
+        self.assertIn("architecture: sh", self.script_text)
+        self.assertIn('test "$sh_member_count" -eq "$member_count"', self.script_text)
+        self.assertIn('test "$support_sh_count" -eq "$support_member_count"', self.script_text)
+
+    def test_pinned_submodule_and_link_failures_are_fatal(self):
+        self.assertIn('git ls-tree HEAD kos', self.script_text)
+        self.assertIn("b98aac9e9c4feccf896642d0986ff2d0e9e3d13a", self.script_text)
+        self.assertIn('test ! -s "$ART/original-demo/undefined-symbols.txt"', self.script_text)
+        self.assertIn('test ! -s "$ART/dcml12-neural-demo/undefined-symbols.txt"', self.script_text)
+
+    def test_logs_reports_and_exit_codes_are_preserved(self):
+        self.assertIn('>"$LOG/$id.log" 2>&1', self.script_text)
+        self.assertIn('rc=$?', self.script_text)
+        self.assertIn('write_report', self.script_text)
+        self.assertIn('json.dumps', self.script_text)
+        self.assertIn('mkdir -p "$ART" "$LOG"', self.script_text)
 
 if __name__ == "__main__":
     unittest.main()
