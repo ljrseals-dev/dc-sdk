@@ -508,7 +508,7 @@ def stage_seconds(stage):
  p=root/"artifacts/stages.tsv"
  for line in p.read_text().splitlines():
   fields=line.split("\t")
-  if len(fields)==5 and fields[1]==stage: return int(fields[4])
+  if len(fields)==9 and fields[1]==stage: return int(fields[4])
  return None
 def count_objects(path):
  return sum(1 for p in pathlib.Path(path).rglob("*.o") if p.is_file())
@@ -543,7 +543,7 @@ doc={"milestone":"DC-ML-12-R6.5","repository":"ljrseals-dev/dc-sdk",
  "physical_hardware_acceptance":"BLOCKED"}
 pathlib.Path(out).write_text(json.dumps(doc,indent=2)+"\n")
 PY
- (cd "$ART" && find . -type f ! -path './deployment/SHA256SUMS' -print0 | sort -z | xargs -0 sha256sum) > "$ART/deployment/SHA256SUMS"
+ (cd "$ART" && find . -type f ! -path './logs/*' ! -name 'stages.tsv' ! -name 'build-report.json' ! -path './deployment/SHA256SUMS' -print0 | sort -z | xargs -0 sha256sum) > "$ART/deployment/SHA256SUMS"
 }
 full() {
  ok=1
