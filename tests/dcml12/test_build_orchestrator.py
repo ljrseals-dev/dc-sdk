@@ -188,6 +188,11 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
     def test_unrun_required_emulator_gate_blocks_overall_acceptance(self):
         self.assertIn('notrun 14 flycast-scif-acceptance || ok=0', self.script_text)
         self.assertIn('BLOCKED=1; return 125', self.script_text)
+    def test_manifest_metrics_use_nine_field_stage_records(self):
+        self.assertIn("if len(fields)==9 and fields[1]==stage", self.script_text)
+        self.assertIn("! -path './logs/*'", self.script_text)
+        self.assertIn("! -name 'stages.tsv'", self.script_text)
+        self.assertIn("! -name 'build-report.json'", self.script_text)
 
 if __name__ == "__main__":
     unittest.main()
