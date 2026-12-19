@@ -29,7 +29,10 @@ out,source,failed,blocked=sys.argv[1:]
 rows=[]
 for line in pathlib.Path(source).read_text().splitlines():
  f=line.split("\t")
- if len(f)==5: rows.append({"id":f[0],"name":f[1],"status":f[2],"exit_code":int(f[3]),"duration_seconds":int(f[4])})
+ if len(f)==9:
+  rows.append({"id":f[0],"name":f[1],"status":f[2],"exit_code":int(f[3]),
+   "duration_seconds":int(f[4]),"command":f[5],"evidence":f[6],
+   "artifact":f[7] or None,"sha256":f[8] or None})
 status="FAIL" if int(failed) else ("BLOCKED" if int(blocked) else "PASS")
 pathlib.Path(out).write_text(json.dumps({"milestone":"DC-ML-12-R6.5","repository":"ljrseals-dev/dc-sdk","branch":"feat/dc-ml-12-r6-5-kos-build-acceptance","overall_status":status,"stages":rows},indent=2)+"\n")
 PY
@@ -37,15 +40,33 @@ PY
 }
 trap 'rc=$?; log "ERROR stage=$CURRENT_STAGE line=$LINENO exit=$rc"; exit "$rc"' ERR
 trap 'rc=$?; if (( rc != 0 )); then write_report; fi' EXIT
-record() { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" >> "$ART/stages.tsv"; }
+record() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" >> "$ART/stages.tsv"; }
 stage() {
  id=$1; name=$2; shift 2; CURRENT_STAGE=$id-$name; start=$(date +%s); log "START $CURRENT_STAGE"
  if bash -c 'set -Eeuo pipefail; "$@"' dcml12-stage "$@" > "$LOG/$id.log" 2>&1; then rc=0; status=PASS; else rc=$?; if test "$rc" = 125; then status=BLOCKED; BLOCKED=1; else status=FAIL; FAIL=1; fi; fi
- cat "$LOG/$id.log"; elapsed=$(( $(date +%s)-start )); record "$id" "$name" "$status" "$rc" "$elapsed"; log "$status $CURRENT_STAGE"
+ cat "$LOG/$id.log"
+ elapsed=$(( $(date +%s)-start ))
+ command_text="$(printf '%q ' "$@")"
+ evidence="$LOG/$id.log"; artifact="$evidence"
+ case "$id" in
+  03) report="$ART/toolchain/dependency-report.json" ;;
+  06) report="$ART/dcml12-neural-demo/model.sha256" ;;
+  08) report="$ART/toolchain/sh4-smoke-test/verification-report.json" ;;
+  09) report="$ART/kallistiOS/kos-archive-report.json" ;;
+  10) report="$ART/original-demo/build-report.json" ;;
+  11) report="$ART/dcml12-neural-demo/build-report.json" ;;
+  13|15) report="$ART/deployment/deployment-manifest.json" ;;
+  14) report="$ART/emulator/acceptance-report.json" ;;
+  *) report="" ;;
+ esac
+ if test -n "$report" && test -s "$report"; then artifact="$report"; fi
+ artifact_sha256="$(sha256sum "$artifact" | awk '{print $1}')"
+ record "$id" "$name" "$status" "$rc" "$elapsed" "$command_text" "$evidence" "$artifact" "$artifact_sha256"
+ log "$status $CURRENT_STAGE"
  return "$rc"
 }
-blocked() { record "$1" "$2" BLOCKED 125 0; BLOCKED=1; }
-notrun() { record "$1" "$2" "NOT RUN" 0 0; }
+blocked() { record "$1" "$2" BLOCKED 125 0 "not executed: prerequisite failure" "prerequisite failure" "" ""; BLOCKED=1; }
+notrun() { record "$1" "$2" "NOT RUN" 0 0 "not run by configuration" "explicitly skipped" "" ""; }
 has() { command -v "$1" >/dev/null 2>&1; }
 deps() {
  missing=0
