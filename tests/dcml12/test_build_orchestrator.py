@@ -57,9 +57,6 @@ class BuildOrchestratorTests(unittest.TestCase):
             self.assertIn(option, result.stdout)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
     @classmethod
@@ -108,3 +105,6 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         self.assertIn("timer_ns_gettime64", self.script_text)
         self.assertIn("TICK_RESOLUTION_NS=80", self.script_text)
         self.assertIn("ADAPTER=NOT_REQUIRED", self.script_text)
+
+if __name__ == "__main__":
+    unittest.main()
