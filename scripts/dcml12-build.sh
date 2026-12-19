@@ -85,7 +85,7 @@ submodule_verify() {
 configure_kos_env() {
  KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
  DC_ARM_BASE=/opt/toolchains/dc/arm-eabi; DC_TOOLS_BASE=/opt/toolchains/dc/bin
- KOS_SUBARCH="${KOS_SUBARCH:-pristine}"
+ KOS_SUBARCH=pristine
  KOS_CPPFLAGS="${KOS_CPPFLAGS:-}"
  KOS_INC_PATHS_CPP="${KOS_INC_PATHS_CPP:-}"
  export KOS_BASE KOS_CC_BASE DC_ARM_BASE DC_TOOLS_BASE KOS_SUBARCH KOS_CPPFLAGS KOS_INC_PATHS_CPP
@@ -103,7 +103,7 @@ configure_kos_env() {
  test "$KOS_ARCH" = dreamcast
  test "$KOS_CC_PREFIX" = sh-elf
  test "$KOS_SH4_PRECISION" = -m4-single
- test "$KOS_SUBARCH" = pristine -o "$KOS_SUBARCH" = naomi
+ test "$KOS_SUBARCH" = pristine
  if test -x "$DC_ARM_CC"; then
   ARM7_BUILD_MODE=compiler
   ARM7_COMPILER_VERSION="$("$DC_ARM_CC" -dumpfullversion -dumpversion)"
