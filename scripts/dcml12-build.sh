@@ -187,7 +187,7 @@ kos_build() {
  grep -q "timer_ns_gettime64" "$ART/kallistiOS/kos-symbols.txt" || { echo "pinned KOS timer_ns_gettime64 symbol missing from libkallisti.a"; return 1; }
  sh-elf-nm -u "$archive" > "$ART/kallistiOS/kos-undefined-symbols.txt"
  sha256sum "$archive" > "$ART/kallistiOS/libkallisti.sha256"
- find "$KOS_BASE/lib/dreamcast" -type f -name '*.a' -print | sort > "$ART/kallistiOS/kos-libraries.txt"
+ find "$KOS_BASE" -type f -path '*/lib/dreamcast/*.a' -print | sort > "$ART/kallistiOS/kos-libraries.txt"
  test -s "$ART/kallistiOS/kos-libraries.txt"
  : > "$ART/kallistiOS/kos-library-architectures.txt"
  while IFS= read -r lib; do
@@ -195,8 +195,10 @@ kos_build() {
   members="$(sh-elf-ar t "$lib")"
   test -n "$members" || { echo "archive has no members: $lib"; return 1; }
   formats="$(sh-elf-objdump -f "$lib")"
-  printf '%s\n' "$formats" | grep -q 'architecture: sh' || { echo "non-SH or unreadable archive: $lib"; return 1; }
-  printf '%s\t%s\t%s\n' "$lib" "$(printf '%s\n' "$members" | wc -l)" "$(sha256sum "$lib" | awk '{print $1}')" >> "$ART/kallistiOS/kos-library-architectures.txt"
+  member_count="$(printf '%s\n' "$members" | wc -l)"
+  sh_member_count="$(printf '%s\n' "$formats" | grep -c 'architecture: sh' || true)"
+  test "$sh_member_count" -eq "$member_count" || { echo "archive contains non-SH or unreadable members: $lib (members=$member_count SH=$sh_member_count)"; return 1; }
+  printf '%s\t%s\t%s\n' "$lib" "$member_count" "$(sha256sum "$lib" | awk '{print $1}')" >> "$ART/kallistiOS/kos-library-architectures.txt"
  done < "$ART/kallistiOS/kos-libraries.txt"
  sh-elf-objdump -f "$archive" > "$ART/kallistiOS/kos-archive-object-formats.txt"
  find "$KOS_BASE/include" -type f -name '*.h' -print | sort > "$ART/kallistiOS/kos-headers.txt"
