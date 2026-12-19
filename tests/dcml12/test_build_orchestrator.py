@@ -103,3 +103,8 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         self.assertIn("cancel-in-progress: false", self.workflow_text)
         self.assertIn("./scripts/dcml12-build.sh --full --jobs 4", self.workflow_text)
         self.assertIn("dc-ml-12-r6-5-build-evidence", self.workflow_text)
+
+    def test_pinned_kos_nanosecond_timer_is_verified_not_guessed(self):
+        self.assertIn("timer_ns_gettime64", self.script_text)
+        self.assertIn("TICK_RESOLUTION_NS=80", self.script_text)
+        self.assertIn("ADAPTER=NOT_REQUIRED", self.script_text)
