@@ -390,7 +390,7 @@ libraries=koslib.read_text().splitlines() if koslib.is_file() else []
 compile_log=root/"artifacts/kallistiOS/kos-build.log"
 compile_units=sum(1 for line in compile_log.read_text(errors="replace").splitlines() if " -c " in line) if compile_log.is_file() else None
 archive_rows=(root/"artifacts/kallistiOS/kos-library-architectures.txt").read_text().splitlines()
-sh4_archive_members=sum(int(row.split("\\t")[1]) for row in archive_rows)
+sh4_archive_members=sum(int(row.split("\t")[1]) for row in archive_rows)
 tool=json.loads((root/"artifacts/toolchain/toolchain-report.json").read_text())
 doc={"milestone":"DC-ML-12-R6.5","repository":"ljrseals-dev/dc-sdk",
  "source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),
