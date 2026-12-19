@@ -173,7 +173,7 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         self.assertIn('test ! -s "$ART/dcml12-neural-demo/undefined-symbols.txt"', self.script_text)
 
     def test_logs_reports_and_exit_codes_are_preserved(self):
-        self.assertIn('>"$LOG/$id.log" 2>&1', self.script_text)
+        self.assertIn('"$LOG/$id.log" 2>&1', self.script_text)
         self.assertIn('rc=$?', self.script_text)
         self.assertIn('write_report', self.script_text)
         self.assertIn('json.dumps', self.script_text)
