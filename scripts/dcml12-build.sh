@@ -402,8 +402,15 @@ full() {
  if test "$ok" = 1; then stage 10 original-elf-build original_build || ok=0; else blocked 10 original-elf-build; fi
  if test "$ok" = 1; then stage 11 neural-elf-build neural_build || ok=0; else blocked 11 neural-elf-build; fi
  if test "$ok" = 1; then stage 12 navigation-evaluation evaluate || ok=0; else blocked 12 navigation-evaluation; fi
- if test "$ok" = 1 && test "$SKIP_EMULATOR" = 0; then stage 13 flycast-scif-acceptance emulate || ok=0; elif test "$SKIP_EMULATOR" = 1; then notrun 13 flycast-scif-acceptance; else blocked 13 flycast-scif-acceptance; fi
- if test "$ok" = 1; then stage 14 deployment-package package || ok=0; else blocked 14 deployment-package; fi
+ if test "$ok" = 1; then stage 13 deployment-package package || ok=0; else blocked 13 deployment-package; fi
+ if test "$ok" = 1 && test "$SKIP_EMULATOR" = 0; then
+  stage 14 flycast-scif-acceptance emulate || ok=0
+  if test "$ok" = 1; then stage 15 deployment-package-refresh package || ok=0; fi
+ elif test "$SKIP_EMULATOR" = 1; then
+  notrun 14 flycast-scif-acceptance
+ else
+  blocked 14 flycast-scif-acceptance
+ fi
  test "$ok" = 1
 }
 while (($#)); do
