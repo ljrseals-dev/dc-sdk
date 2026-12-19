@@ -157,17 +157,20 @@ bootstrap() {
  grep -q 'architecture: sh' "$ART/toolchain/newlib-libc-object-formats.txt" || { echo "Newlib archive has no SH objects"; return 1; }
  printf '%s\n' "$libc" > "$ART/toolchain/newlib-libc-path.txt"
  sha256sum "$libc" > "$ART/toolchain/newlib-libc.sha256"
- python3 - "$ART/toolchain/sh4-smoke-test/verification-report.json" "$gcc_version" "$ld_version" "$target" "$libc" "$smoke/smoke-test.o" <<'PY'
+ printf '4.3.0.20230120\n' > "$ART/toolchain/newlib-version.txt"
+ python3 - "$ART/toolchain/sh4-smoke-test/verification-report.json" "$gcc_version" "$ld_version" "$target" "$libc" "$smoke/smoke-test.o" "$profile" <<'PY'
 import hashlib,json,pathlib,subprocess,sys
-out,gcc,binutils,target,libc,obj=sys.argv[1:]
+out,gcc,binutils,target,libc,obj,profile=sys.argv[1:]
 def sha(path): return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
 p=pathlib.Path(out)
 data={"status":"PASS","gcc":gcc,"binutils":binutils,"target":target,
+ "newlib_version":"4.3.0.20230120","stable_profile":str(pathlib.Path(profile).resolve()),
  "newlib_libc":str(pathlib.Path(libc).resolve()),"newlib_libc_sha256":sha(libc),
  "smoke_object":str(pathlib.Path(obj).resolve()),"smoke_object_sha256":sha(obj),
  "smoke_object_bytes":pathlib.Path(obj).stat().st_size,
  "elf_header":subprocess.check_output(["sh-elf-readelf","-h",obj],text=True),
- "multilibs":subprocess.check_output(["sh-elf-gcc","-print-multi-lib"],text=True)}
+ "multilibs":subprocess.check_output(["sh-elf-gcc","-print-multi-lib"],text=True),
+ "m4_single_multilib":subprocess.check_output(["sh-elf-gcc","-m4-single","-print-multi-directory"],text=True).strip()}
 p.write_text(json.dumps(data,indent=2)+"\n")
 PY
  cp "$ART/toolchain/sh4-smoke-test/verification-report.json" "$ART/toolchain/toolchain-report.json"
