@@ -135,5 +135,9 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         self.assertIn("actions/cache/save@", workflow)
         self.assertIn("b98aac9e9c4feccf896642d0986ff2d0e9e3d13a", workflow)
         self.assertIn("/opt/toolchains/dc/sh-elf", workflow)
+    def test_exact_dnm1_bytes_must_be_embedded_in_neural_elf(self):
+        self.assertIn("model.read_bytes() in elf.read_bytes()", self.script_text)
+        self.assertIn('"model_embedded_in_elf":True', self.script_text)
+
 if __name__ == "__main__":
     unittest.main()
