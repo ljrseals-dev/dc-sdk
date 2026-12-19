@@ -137,7 +137,8 @@ configure_kos_env() {
   ARM7_BINUTILS_VERSION=NOT_AVAILABLE
   test -s "$KOS_BASE/kernel/arch/dreamcast/sound/arm/stream.drv.prebuilt" || { echo "ARM7 compiler unavailable and pinned AICA firmware fallback missing"; return 1; }
  fi
- printf 'KOS_BASE=%s\nKOS_CC_BASE=%s\nKOS_ARCH=%s\nKOS_SUBARCH=%s\nKOS_CC_PREFIX=%s\nKOS_SH4_PRECISION=%s\nDC_ARM_CC=%s\nARM7_BUILD_MODE=%s\nARM7_COMPILER_VERSION=%s\nARM7_BINUTILS_VERSION=%s\n' "$KOS_BASE" "$KOS_CC_BASE" "$KOS_ARCH" "$KOS_SUBARCH" "$KOS_CC_PREFIX" "$KOS_SH4_PRECISION" "$DC_ARM_CC" "$ARM7_BUILD_MODE" "$ARM7_COMPILER_VERSION" "$ARM7_BINUTILS_VERSION" > "$ART/kallistiOS/kos-environment.txt"
+ cp "$KOS_BASE/environ.sh" "$ART/kallistiOS/environ.sh"
+ printf 'KOS_BASE=%s\nKOS_CC_BASE=%s\nKOS_ARCH=%s\nKOS_SUBARCH=%s\nKOS_CC_PREFIX=%s\nKOS_SH4_PRECISION=%s\nKOS_CPPFLAGS=%s\nKOS_INC_PATHS_CPP=%s\nDC_ARM_CC=%s\nARM7_BUILD_MODE=%s\nARM7_COMPILER_VERSION=%s\nARM7_BINUTILS_VERSION=%s\nKOS_ENVIRON_SHA256=%s\n' "$KOS_BASE" "$KOS_CC_BASE" "$KOS_ARCH" "$KOS_SUBARCH" "$KOS_CC_PREFIX" "$KOS_SH4_PRECISION" "$KOS_CPPFLAGS" "$KOS_INC_PATHS_CPP" "$DC_ARM_CC" "$ARM7_BUILD_MODE" "$ARM7_COMPILER_VERSION" "$ARM7_BINUTILS_VERSION" "$(sha256sum "$KOS_BASE/environ.sh" | awk '{print $1}')" > "$ART/kallistiOS/kos-environment.txt"
 }
 bootstrap() {
  KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
