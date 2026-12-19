@@ -409,7 +409,10 @@ PY
 emulate() {
  test "$OFFLINE" = 0 || { echo "offline mode blocks Flycast download"; return 125; }
  bin="$ART/dcml12-neural-demo/Flycast.AppImage"
- curl -fL --retry 3 https://github.com/flyinghead/flycast/releases/download/v2.7/flycast-x86_64-2.7.AppImage -o "$bin"
+ if ! curl -fL --retry 3 https://github.com/flyinghead/flycast/releases/download/v2.7/flycast-x86_64-2.7.AppImage -o "$bin"; then
+  echo "Flycast v2.7 download unavailable; emulator infrastructure is blocked."
+  return 125
+ fi
  echo "$FLYCAST_SHA  $bin" | sha256sum -c -; chmod +x "$bin"; printf 'Flycast v2.7\n' > "$ART/dcml12-neural-demo/flycast-version.txt"; sha256sum "$bin" > "$ART/dcml12-neural-demo/flycast.sha256"
  test -s "$ART/dcml12-neural-demo/neural-demo.elf"; has xvfb-run || { echo "Xvfb unavailable"; return 125; }
  set +e; APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a timeout --signal=INT --kill-after=10 120 "$bin" -config Debug:SerialConsoleEnabled=yes "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/emulator.log" 2>&1; rc=$?; set -e
