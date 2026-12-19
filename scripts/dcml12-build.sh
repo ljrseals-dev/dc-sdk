@@ -168,16 +168,72 @@ kos_build() {
  configure_kos_env
  test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "$KOS_COMMIT"
  make -C "$KOS_BASE" -j"$JOBS" 2>&1 | tee "$ART/kallistiOS/kos-build.log"
- archive="$KOS_BASE/lib/dreamcast/libkallisti.a"; test -s "$archive"
- sh-elf-ar t "$archive" > "$ART/kallistiOS/kos-archive-members.txt"; test -s "$ART/kallistiOS/kos-archive-members.txt"
- sh-elf-nm -g --defined-only "$archive" > "$ART/kallistiOS/kos-symbols.txt"; sh-elf-nm -u "$archive" > "$ART/kallistiOS/kos-undefined-symbols.txt"; sha256sum "$archive" > "$ART/kallistiOS/libkallisti.sha256"
+ archive="$KOS_BASE/lib/dreamcast/libkallisti.a"
+ test -s "$archive" || { echo "missing or empty KallistiOS primary archive: $archive"; return 1; }
+ sh-elf-ar t "$archive" > "$ART/kallistiOS/kos-archive-members.txt"
+ test -s "$ART/kallistiOS/kos-archive-members.txt"
+ sh-elf-nm -g --defined-only "$archive" > "$ART/kallistiOS/kos-symbols.txt"
+ sh-elf-nm -u "$archive" > "$ART/kallistiOS/kos-undefined-symbols.txt"
+ sha256sum "$archive" > "$ART/kallistiOS/libkallisti.sha256"
+ find "$KOS_BASE/lib/dreamcast" -type f -name '*.a' -print | sort > "$ART/kallistiOS/kos-libraries.txt"
+ test -s "$ART/kallistiOS/kos-libraries.txt"
+ : > "$ART/kallistiOS/kos-library-architectures.txt"
+ while IFS= read -r lib; do
+  test -s "$lib" || { echo "empty supporting archive: $lib"; return 1; }
+  members="$(sh-elf-ar t "$lib")"
+  test -n "$members" || { echo "archive has no members: $lib"; return 1; }
+  formats="$(sh-elf-objdump -f "$lib")"
+  printf '%s\n' "$formats" | grep -q 'architecture: sh' || { echo "non-SH or unreadable archive: $lib"; return 1; }
+  printf '%s\t%s\t%s\n' "$lib" "$(printf '%s\n' "$members" | wc -l)" "$(sha256sum "$lib" | awk '{print $1}')" >> "$ART/kallistiOS/kos-library-architectures.txt"
+ done < "$ART/kallistiOS/kos-libraries.txt"
+ sh-elf-objdump -f "$archive" > "$ART/kallistiOS/kos-archive-object-formats.txt"
+ find "$KOS_BASE/include" -type f -name '*.h' -print | sort > "$ART/kallistiOS/kos-headers.txt"
+ python3 - "$ART/kallistiOS" "$archive" "$KOS_BASE" "$JOBS" <<'PY'
+import hashlib,json,pathlib,subprocess,sys
+out,archive,kos,jobs=sys.argv[1:]; out=pathlib.Path(out); archive=pathlib.Path(archive); kos=pathlib.Path(kos)
+def digest(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+libs=[pathlib.Path(x) for x in (out/"kos-libraries.txt").read_text().splitlines()]
+headers=(out/"kos-headers.txt").read_text().splitlines()
+members=(out/"kos-archive-members.txt").read_text().splitlines()
+report={"status":"PASS","kallistiOS_commit":subprocess.check_output(["git","-C",str(kos),"rev-parse","HEAD"],text=True).strip(),
+ "primary_archive":str(archive),"primary_archive_sha256":digest(archive),"primary_member_count":len(members),
+ "libraries":[{"path":str(p),"bytes":p.stat().st_size,"sha256":digest(p)} for p in libs],
+ "library_count":len(libs),"header_count":len(headers),"parallel_jobs":int(jobs)}
+(out/"kos-archive-report.json").write_text(json.dumps(report,indent=2)+"\n")
+(out/"kos-library-report.json").write_text(json.dumps({"status":"PASS","libraries":report["libraries"]},indent=2)+"\n")
+(out/"kos-header-report.json").write_text(json.dumps({"status":"PASS","header_count":len(headers),"include_root":str(kos/"include")},indent=2)+"\n")
+PY
+ cp "$ART/toolchain/toolchain-report.json" "$ART/kallistiOS/kos-toolchain-report.json"
 }
 original_build() {
  configure_kos_env
- make -C examples/dreamcast/logic-demo clean; make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE" V=1
- cp examples/dreamcast/logic-demo/logic-demo.elf "$ART/original-demo/original-demo.elf"; cp examples/dreamcast/logic-demo/logic-demo.map "$ART/original-demo/original-demo.map"
- sh-elf-readelf -h "$ART/original-demo/original-demo.elf" > "$ART/original-demo/elf-header.txt"; grep -Eq 'Machine:.*SuperH' "$ART/original-demo/elf-header.txt"
- sh-elf-nm -u "$ART/original-demo/original-demo.elf" > "$ART/original-demo/undefined-symbols.txt"; test ! -s "$ART/original-demo/undefined-symbols.txt"; sha256sum "$ART/original-demo/original-demo.elf" > "$ART/original-demo/elf.sha256"
+ make -C examples/dreamcast/logic-demo clean KOS_BASE="$KOS_BASE"
+ make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE" V=1
+ elf="$ROOT/examples/dreamcast/logic-demo/logic-demo.elf"
+ map="$ROOT/examples/dreamcast/logic-demo/logic-demo.map"
+ test -s "$elf" && test -s "$map"
+ cp "$elf" "$ART/original-demo/original-demo.elf"
+ cp "$map" "$ART/original-demo/original-demo.map"
+ sh-elf-readelf -h "$elf" > "$ART/original-demo/elf-header.txt"
+ sh-elf-readelf -l "$elf" > "$ART/original-demo/program-headers.txt"
+ sh-elf-readelf -S "$elf" > "$ART/original-demo/elf-sections.txt"
+ sh-elf-readelf -s "$elf" > "$ART/original-demo/elf-symbols.txt"
+ sh-elf-nm -u "$elf" > "$ART/original-demo/undefined-symbols.txt"
+ grep -Eq 'Machine:.*SuperH' "$ART/original-demo/elf-header.txt"
+ entry="$(awk '/Entry point address:/ {print $4}' "$ART/original-demo/elf-header.txt")"
+ test -n "$entry" && test "$entry" != 0x0
+ grep -q 'libkallisti.a' "$map" || { echo "original ELF map does not prove KallistiOS archive linkage"; return 1; }
+ test ! -s "$ART/original-demo/undefined-symbols.txt" || { echo "original ELF has unresolved symbols"; return 1; }
+ sha256sum "$elf" > "$ART/original-demo/elf.sha256"
+ python3 - "$ART/original-demo/build-report.json" "$elf" "$map" "$entry" <<'PY'
+import hashlib,json,pathlib,sys
+out,elf,mapfile,entry=sys.argv[1:]; p=pathlib.Path
+d={"status":"PASS","elf":str(p(elf)),"elf_bytes":p(elf).stat().st_size,
+ "elf_sha256":hashlib.sha256(p(elf).read_bytes()).hexdigest(),
+ "map":str(p(mapfile)),"map_sha256":hashlib.sha256(p(mapfile).read_bytes()).hexdigest(),
+ "entry_point":entry,"kallistiOS_linkage":"libkallisti.a"}
+p(out).write_text(json.dumps(d,indent=2)+"\n")
+PY
 }
 model_export() {
  source_model="$ROOT/examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1"
@@ -199,12 +255,44 @@ PY
 }
 neural_build() {
  configure_kos_env
- mkdir -p examples/dreamcast/dcml12-neural-demo/model; cp "$ART/dcml12-neural-demo/model.dnm1" examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1
- make -C examples/dreamcast/dcml12-neural-demo clean KOS_BASE="$KOS_BASE"; make -C examples/dreamcast/dcml12-neural-demo KOS_BASE="$KOS_BASE" V=1
- cp examples/dreamcast/dcml12-neural-demo/dcml12-neural-demo.elf "$ART/dcml12-neural-demo/neural-demo.elf"; cp examples/dreamcast/dcml12-neural-demo/dcml12-neural-demo.map "$ART/dcml12-neural-demo/neural-demo.map"
- sh-elf-readelf -h "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/elf-header.txt"; grep -Eq 'Machine:.*SuperH' "$ART/dcml12-neural-demo/elf-header.txt"
- sh-elf-readelf -S "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/elf-sections.txt"; sh-elf-nm "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/elf-symbols.txt"; sh-elf-nm -u "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/undefined-symbols.txt"; test ! -s "$ART/dcml12-neural-demo/undefined-symbols.txt"
- sh-elf-objdump -d "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/neural-demo.dis"; sha256sum "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/neural-demo.elf.sha256"
+ source_model="$ROOT/examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1"
+ test -s "$source_model" && test -s "$ART/dcml12-neural-demo/model.dnm1"
+ cmp "$source_model" "$ART/dcml12-neural-demo/model.dnm1"
+ echo "$MODEL_SHA  $source_model" | sha256sum -c -
+ mkdir -p examples/dreamcast/dcml12-neural-demo/model
+ cp "$ART/dcml12-neural-demo/model.dnm1" examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1
+ make -C examples/dreamcast/dcml12-neural-demo clean KOS_BASE="$KOS_BASE"
+ make -C examples/dreamcast/dcml12-neural-demo KOS_BASE="$KOS_BASE" V=1
+ elf="$ROOT/examples/dreamcast/dcml12-neural-demo/dcml12-neural-demo.elf"
+ map="$ROOT/examples/dreamcast/dcml12-neural-demo/dcml12-neural-demo.map"
+ test -s "$elf" && test -s "$map"
+ cp "$elf" "$ART/dcml12-neural-demo/neural-demo.elf"
+ cp "$map" "$ART/dcml12-neural-demo/neural-demo.map"
+ cp "$source_model" "$ART/dcml12-neural-demo/model.dnm1"
+ echo "$MODEL_SHA  $ART/dcml12-neural-demo/model.dnm1" | sha256sum -c -
+ sh-elf-readelf -h "$elf" > "$ART/dcml12-neural-demo/elf-header.txt"
+ sh-elf-readelf -l "$elf" > "$ART/dcml12-neural-demo/program-headers.txt"
+ sh-elf-readelf -S "$elf" > "$ART/dcml12-neural-demo/elf-sections.txt"
+ sh-elf-readelf -s "$elf" > "$ART/dcml12-neural-demo/elf-symbols.txt"
+ sh-elf-nm -u "$elf" > "$ART/dcml12-neural-demo/undefined-symbols.txt"
+ sh-elf-objdump -d "$elf" > "$ART/dcml12-neural-demo/neural-demo.dis"
+ grep -Eq 'Machine:.*SuperH' "$ART/dcml12-neural-demo/elf-header.txt"
+ grep -q 'libkallisti.a' "$map" || { echo "neural ELF map does not prove KallistiOS archive linkage"; return 1; }
+ for symbol in dcml12_model_init dcml12_model_predict dcml12_nav_step dcml12_sha256; do
+  grep -q "$symbol" "$ART/dcml12-neural-demo/elf-symbols.txt" || { echo "missing neural implementation symbol: $symbol"; return 1; }
+ done
+ test ! -s "$ART/dcml12-neural-demo/undefined-symbols.txt" || { echo "neural ELF has unresolved symbols"; return 1; }
+ sha256sum "$elf" > "$ART/dcml12-neural-demo/neural-demo.elf.sha256"
+ python3 - "$ART/dcml12-neural-demo/build-report.json" "$elf" "$map" "$ART/dcml12-neural-demo/model.dnm1" <<'PY'
+import hashlib,json,pathlib,sys
+out,elf,mapfile,model=sys.argv[1:]; p=pathlib.Path
+sha=lambda x: hashlib.sha256(p(x).read_bytes()).hexdigest()
+d={"status":"PASS","elf":str(p(elf)),"elf_bytes":p(elf).stat().st_size,"elf_sha256":sha(elf),
+ "map":str(p(mapfile)),"map_sha256":sha(mapfile),"model_bytes":p(model).stat().st_size,
+ "model_sha256":sha(model),"model_architecture":"DNM1 v1 MLP_RELU_F32 6/32/5",
+ "inference_symbols":["dcml12_model_init","dcml12_model_predict","dcml12_nav_step","dcml12_sha256"]}
+p(out).write_text(json.dumps(d,indent=2)+"\n")
+PY
 }
 tests() {
  python3 -m compileall -q tools/dcml12 tests/dcml12; python3 -m unittest discover -s tests/dcml12 -v
