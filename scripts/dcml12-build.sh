@@ -283,6 +283,35 @@ report={"status":"PASS","kallistiOS_commit":subprocess.check_output(["git","-C",
 (out/"kos-header-report.json").write_text(json.dumps({"status":"PASS","header_count":len(headers),"include_root":str(kos/"include")},indent=2)+"\n")
 PY
  cp "$ART/toolchain/toolchain-report.json" "$ART/kallistiOS/kos-toolchain-report.json"
+ : > "$ART/kallistiOS/supporting-libraries.txt"
+ : > "$ART/kallistiOS/supporting-library-members.txt"
+ : > "$ART/kallistiOS/supporting-library-symbols.txt"
+ : > "$ART/kallistiOS/supporting-library-undefined-symbols.txt"
+ for libname in libc.a libm.a libgcc.a; do
+  support_lib="$(sh-elf-gcc -m4-single -ml -print-file-name="$libname")"
+  test -s "$support_lib" || { echo "required SH-4 supporting archive missing: $libname"; return 1; }
+  printf '%s\n' "$support_lib" >> "$ART/kallistiOS/supporting-libraries.txt"
+  sh-elf-ar t "$support_lib" > "$ART/kallistiOS/supporting-members.tmp"
+  test -s "$ART/kallistiOS/supporting-members.tmp"
+  support_member_count="$(wc -l < "$ART/kallistiOS/supporting-members.tmp")"
+  support_formats="$(sh-elf-objdump -f "$support_lib")"
+  support_sh_count="$(printf '%s\n' "$support_formats" | awk '/architecture: sh/ {count++} END {print count+0}')"
+  test "$support_sh_count" -eq "$support_member_count" || { echo "non-SH member in supporting archive: $support_lib"; return 1; }
+  printf '%s\t%s\t%s\n' "$support_lib" "$support_member_count" "$(sha256sum "$support_lib" | awk '{print $1}')" >> "$ART/kallistiOS/supporting-library-members.txt"
+  sh-elf-nm -g --defined-only "$support_lib" >> "$ART/kallistiOS/supporting-library-symbols.txt"
+  sh-elf-nm -u "$support_lib" >> "$ART/kallistiOS/supporting-library-undefined-symbols.txt"
+ done
+ python3 - "$ART/kallistiOS/supporting-library-report.json" "$ART/kallistiOS/supporting-library-members.txt" <<'PY'
+import hashlib,json,pathlib,sys
+out,members=sys.argv[1:]
+rows=[]
+for line in pathlib.Path(members).read_text().splitlines():
+    path,count,digest=line.split("\t")
+    p=pathlib.Path(path)
+    rows.append({"path":path,"member_count":int(count),"bytes":p.stat().st_size,"sha256":digest})
+pathlib.Path(out).write_text(json.dumps({"status":"PASS","libraries":rows},indent=2)+"\n")
+PY
+ rm -f "$ART/kallistiOS/supporting-members.tmp"
 }
 original_build() {
  configure_kos_env
