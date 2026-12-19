@@ -66,12 +66,27 @@ jobs:
           path: /opt/toolchains/dc/sh-elf
           key: dc-chain-sh4-${{ runner.os }}-b98aac9e9c4feccf896642d0986ff2d0e9e3d13a-${{ hashFiles('kos/utils/dc-chain/profiles/profile.stable.mk', 'toolchain/dc-chain/bootstrap-sh4.sh') }}
       - name: Validate and execute the authoritative local build script
+        id: full-build
         run: |
           bash -n scripts/dcml12-build.sh toolchain/dc-chain/bootstrap-sh4.sh
           ./scripts/dcml12-build.sh --help
           ./scripts/dcml12-build.sh --full --jobs 4
+      - name: Validate SH-4 toolchain for cache
+        id: toolchain-cacheable
+        if: always()
+        run: |
+          set -euo pipefail
+          prefix=/opt/toolchains/dc/sh-elf/bin
+          for tool in sh-elf-gcc sh-elf-g++ sh-elf-ld sh-elf-ar sh-elf-nm sh-elf-readelf sh-elf-objdump sh-elf-size; do
+            test -x "$prefix/$tool"
+          done
+          test "$("$prefix/sh-elf-gcc" -dumpfullversion -dumpversion)" = 13.2.0
+          test "$("$prefix/sh-elf-gcc" -dumpmachine)" = sh-elf
+          "$prefix/sh-elf-ld" --version | grep -Eq 'GNU ld .* 2\\.43$'
+          libc="$("$prefix/sh-elf-gcc" -print-file-name=libc.a)"
+          test -s "$libc"
       - name: Save verified SH-4 toolchain cache
-        if: always() && hashFiles('artifacts/toolchain/toolchain-report.json') != ''
+        if: always() && steps.toolchain-cacheable.outcome == 'success'
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: /opt/toolchains/dc/sh-elf
