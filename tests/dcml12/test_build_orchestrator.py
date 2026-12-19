@@ -180,6 +180,11 @@ class BuildOrchestratorR65AcceptanceTests(unittest.TestCase):
         self.assertIn('write_report', self.script_text)
         self.assertIn('json.dumps', self.script_text)
         self.assertIn('mkdir -p "$ART" "$LOG"', self.script_text)
+    def test_every_gate_records_command_evidence_artifact_and_digest(self):
+        for field in ('"command"', '"evidence"', '"artifact"', '"sha256"'):
+            self.assertIn(field, self.script_text)
+        self.assertIn("len(f)==9", self.script_text)
+        self.assertIn("artifact_sha256", self.script_text)
 
 if __name__ == "__main__":
     unittest.main()
