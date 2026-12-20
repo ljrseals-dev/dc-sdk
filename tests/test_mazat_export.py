@@ -35,6 +35,12 @@ class DreamcastExportTests(unittest.TestCase):
             report=build_package(vrm,cif_path,output)
             self.assertEqual(output.read_bytes()[:4],b"DCA1")
             self.assertEqual(report["meshes"][0]["triangles"],1)
+    def test_rejects_invalid_budgets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); vrm=root/"fixture.vrm"; vrm.write_bytes(make_vrm())
+            cif_path=root/"fixture.cif.json"; cif_path.write_text("{}")
+            with self.assertRaises(ValueError): build_package(vrm,cif_path,root/"bad.dca",max_triangles=0)
+
     def test_rejects_source_hash_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); vrm=root/"fixture.vrm"; vrm.write_bytes(make_vrm())
