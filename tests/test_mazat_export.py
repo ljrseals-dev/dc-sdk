@@ -29,7 +29,7 @@ class DreamcastExportTests(unittest.TestCase):
     def test_exports_real_glb_mesh_to_dca1(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); vrm=root/"fixture.vrm"; raw=make_vrm(); vrm.write_bytes(raw)
-            cif={"format":"CIF","version":"1.0.0","provenance":{"source_sha256":hashlib.sha256(raw).hexdigest()}}
+            cif={"format":"CIF","version":"1.0.0","coordinate_system":{"handedness":"right","up":"Y","forward":"Z"},"units":{"meters_per_unit":1.0},"provenance":{"source_sha256":hashlib.sha256(raw).hexdigest()}}
             cif_path=root/"fixture.cif.json"; cif_path.write_text(json.dumps(cif))
             output=root/"fixture.dca"
             report=build_package(vrm,cif_path,output)
@@ -38,7 +38,7 @@ class DreamcastExportTests(unittest.TestCase):
     def test_rejects_source_hash_mismatch(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); vrm=root/"fixture.vrm"; vrm.write_bytes(make_vrm())
-            cif_path=root/"fixture.cif.json"; cif_path.write_text(json.dumps({"format":"CIF","version":"1.0.0","provenance":{"source_sha256":"0"*64}}))
+            cif_path=root/"fixture.cif.json"; cif_path.write_text(json.dumps({"format":"CIF","version":"1.0.0","coordinate_system":{"handedness":"right","up":"Y","forward":"Z"},"units":{"meters_per_unit":1.0},"provenance":{"source_sha256":"0"*64}}))
             with self.assertRaises(ValueError): build_package(vrm,cif_path,root/"bad.dca")
 
 if __name__=="__main__": unittest.main()
