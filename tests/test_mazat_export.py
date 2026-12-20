@@ -6,7 +6,7 @@ def make_vrm():
     positions=struct.pack("<9f",0,0,0,1,0,0,0,1,0)
     indices=struct.pack("<3H",0,1,2)
     binary=positions+indices
-    binary+=b"\\0"*((-len(binary))%4)
+    binary+=bytes((-len(binary))%4)
     doc={
       "asset":{"version":"2.0"},
       "extensions":{"VRMC_vrm":{"meta":{"name":"Fixture","authors":["Test"]}}},
