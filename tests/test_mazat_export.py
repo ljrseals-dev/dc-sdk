@@ -1,6 +1,6 @@
 import hashlib, json, struct, tempfile, unittest
 from pathlib import Path
-from tools.mazat_export.export import triangles, build_package
+from tools.mazat_export.export import accessor, triangles, build_package
 
 def make_vrm():
     positions=struct.pack("<9f",0,0,0,1,0,0,0,1,0)
@@ -26,6 +26,11 @@ class DreamcastExportTests(unittest.TestCase):
         self.assertEqual(triangles([0,1,2,3],5),[(0,1,2),(2,1,3)])
     def test_rejects_lines(self):
         with self.assertRaises(ValueError): triangles([0,1,2],1)
+    def test_accessor_cannot_escape_buffer_view(self):
+        doc={"accessors":[{"bufferView":0,"componentType":5126,"count":2,"type":"VEC3"}],
+             "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":12}]}
+        with self.assertRaises(ValueError): accessor(doc,bytes(24),0)
+
     def test_exports_real_glb_mesh_to_dca1(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); vrm=root/"fixture.vrm"; raw=make_vrm(); vrm.write_bytes(raw)
