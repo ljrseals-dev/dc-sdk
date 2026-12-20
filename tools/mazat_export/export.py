@@ -37,13 +37,35 @@ def read_glb(path: Path):
     return raw,doc,binary
 
 def accessor(doc,binary,index):
-    acc=doc["accessors"][index]; view=doc["bufferViews"][acc["bufferView"]]
-    fmt,size=COMPONENT[acc["componentType"]]; width=WIDTH[acc["type"]]
+    if not isinstance(index,int) or not 0 <= index < len(doc.get("accessors",[])):
+        raise ValueError("accessor index is invalid")
+    acc=doc["accessors"][index]
+    if "sparse" in acc or "bufferView" not in acc:
+        raise ValueError("sparse or bufferView-less accessors are unsupported")
+    view_index=acc["bufferView"]
+    if not isinstance(view_index,int) or not 0 <= view_index < len(doc.get("bufferViews",[])):
+        raise ValueError("accessor bufferView reference is invalid")
+    view=doc["bufferViews"][view_index]
+    if view.get("buffer",0)!=0:
+        raise ValueError("external buffer reference is unsupported")
+    try:
+        fmt,size=COMPONENT[acc["componentType"]]
+        width=WIDTH[acc["type"]]
+    except (KeyError,TypeError):
+        raise ValueError("unsupported accessor component or shape")
     stride=view.get("byteStride",size*width)
-    start=view.get("byteOffset",0)+acc.get("byteOffset",0)
-    count=acc["count"]
-    if count<0 or count>10_000_000 or stride<size*width or start<0 or (count and start+(count-1)*stride+size*width>len(binary)):
-        raise ValueError("accessor data exceeds buffer bounds")
+    view_start=view.get("byteOffset",0)
+    view_length=view.get("byteLength",-1)
+    accessor_offset=acc.get("byteOffset",0)
+    start=view_start+accessor_offset
+    count=acc.get("count",-1)
+    if (not isinstance(view_start,int) or not isinstance(view_length,int) or
+        not isinstance(accessor_offset,int) or not isinstance(count,int) or
+        view_start<0 or view_length<0 or accessor_offset<0 or count<0 or count>10_000_000 or
+        stride<size*width or start%size or
+        (count and start+(count-1)*stride+size*width>view_start+view_length) or
+        view_start+view_length>len(binary)):
+        raise ValueError("accessor data exceeds its bufferView bounds")
     out=[]
     for i in range(count):
         vals=struct.unpack_from("<"+fmt*width,binary,start+i*stride)
@@ -90,7 +112,12 @@ def build_package(vrm_path: Path, cif_path: Path, output: Path, max_triangles=20
             normals=accessor(doc,binary,attrs["NORMAL"]) if "NORMAL" in attrs else [(0,1,0)]*len(positions)
             uvs=accessor(doc,binary,attrs["TEXCOORD_0"]) if "TEXCOORD_0" in attrs else [(0,0)]*len(positions)
             if primitive.get("indices") is None: source_indices=list(range(len(positions)))
-            else: source_indices=[int(x[0]) for x in accessor(doc,binary,primitive["indices"])]
+            else:
+                index_accessor=primitive["indices"]
+                index_meta=doc["accessors"][index_accessor]
+                if index_meta.get("type")!="SCALAR" or index_meta.get("componentType") not in (5121,5123,5125):
+                    raise ValueError("indices must use an unsigned integer SCALAR accessor")
+                source_indices=[int(x[0]) for x in accessor(doc,binary,index_accessor)]
             tris=triangles(source_indices,primitive.get("mode",4))
             if any(any(i<0 or i>=len(positions) for i in tri) for tri in tris): raise ValueError("triangle index outside vertex accessor")
             if len(tris)>max_triangles:
