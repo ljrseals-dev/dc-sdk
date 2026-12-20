@@ -68,11 +68,22 @@ def build_package(vrm_path: Path, cif_path: Path, output: Path, max_triangles=20
     if cif.get("format")!="CIF" or cif.get("version")!="1.0.0": raise ValueError("expected CIF 1.0.0")
     raw,doc,binary=read_glb(vrm_path)
     if cif.get("provenance",{}).get("source_sha256")!=hashlib.sha256(raw).hexdigest(): raise ValueError("CIF source hash does not match VRM input")
+    coordinates=cif.get("coordinate_system",{})
+    if coordinates.get("handedness")!="right" or coordinates.get("up")!="Y" or coordinates.get("forward")!="Z":
+        raise ValueError("DCA1 currently requires right-handed Y-up Z-forward CIF coordinates")
+    meters_per_unit=float(cif.get("units",{}).get("meters_per_unit",0))
+    if not math.isfinite(meters_per_unit) or not 0 < meters_per_unit <= 1000:
+        raise ValueError("invalid CIF meters_per_unit")
     exported=[]; report={"format":"DCA1","source_sha256":hashlib.sha256(raw).hexdigest(),"meshes":[],"unsupported":[]}
+    if doc.get("textures"): report["unsupported"].append("texture atlas and PVR texture conversion are not implemented")
+    if doc.get("skins"): report["unsupported"].append("skeleton hierarchy and skin-weight export are not implemented")
+    if doc.get("animations"): report["unsupported"].append("animation baking is not implemented")
     for mi,mesh in enumerate(doc.get("meshes",[])):
         for pi,primitive in enumerate(mesh.get("primitives",[])):
             attrs=primitive.get("attributes",{})
             if "POSITION" not in attrs: raise ValueError("mesh primitive has no POSITION")
+            if "JOINTS_0" in attrs or "WEIGHTS_0" in attrs:
+                report["unsupported"].append("skinning attributes are preserved in source VRM but not emitted in DCA1")
             positions=accessor(doc,binary,attrs["POSITION"])
             normals=accessor(doc,binary,attrs["NORMAL"]) if "NORMAL" in attrs else [(0,1,0)]*len(positions)
             uvs=accessor(doc,binary,attrs["TEXCOORD_0"]) if "TEXCOORD_0" in attrs else [(0,0)]*len(positions)
@@ -94,7 +105,10 @@ def build_package(vrm_path: Path, cif_path: Path, output: Path, max_triangles=20
                         if idx>=MAX_VERTICES: raise ValueError("mesh exceeds 65535 unique vertices")
                         lookup[key]=idx
                         # 16.16 fixed positions; signed 1.15 normals; unsigned 0.16 UV.
-                        qpos=tuple(max(-2147483648,min(2147483647,round(float(x)*65536))) for x in p)
+                        meters=tuple(float(x)*meters_per_unit for x in p)
+                        if any(not -32768.0 <= x < 32768.0 for x in meters):
+                            raise ValueError("position exceeds signed 16.16 meter range")
+                        qpos=tuple(round(x*65536) for x in meters)
                         qnorm=tuple(max(-32768,min(32767,round(float(x)*32767))) for x in n)
                         quv=tuple(max(0,min(65535,round(float(x)*65535))) for x in uv)
                         vertices.append(struct.pack("<3i3h2H",*qpos,*qnorm,*quv))
