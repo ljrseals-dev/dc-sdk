@@ -64,6 +64,8 @@ def triangles(indices,mode):
     raise ValueError(f"unsupported glTF primitive mode {mode}; only triangle list/strip/fan are exportable")
 
 def build_package(vrm_path: Path, cif_path: Path, output: Path, max_triangles=20000, ram_budget=8*1024*1024, vram_budget=4*1024*1024):
+    if not 1 <= max_triangles <= MAX_TRIANGLES or ram_budget <= 0 or vram_budget <= 0:
+        raise ValueError("triangle, RAM and VRAM budgets must be positive and bounded")
     cif=json.loads(cif_path.read_text("utf-8"))
     if cif.get("format")!="CIF" or cif.get("version")!="1.0.0": raise ValueError("expected CIF 1.0.0")
     raw,doc,binary=read_glb(vrm_path)
