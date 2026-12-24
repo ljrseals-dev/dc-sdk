@@ -1,0 +1,22 @@
+name: mazat-dreamcast-exporter
+on:
+  push:
+    paths:
+      - "tools/mazat_export/**"
+      - "tests/test_mazat_export.py"
+      - ".github/workflows/mazat-dreamcast-exporter.yml"
+  pull_request:
+    paths:
+      - "tools/mazat_export/**"
+      - "tests/test_mazat_export.py"
+      - ".github/workflows/mazat-dreamcast-exporter.yml"
+jobs:
+  exporter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m py_compile tools/mazat_export/export.py
+      - run: python -m unittest discover -s tests -p "test_mazat_export.py"
