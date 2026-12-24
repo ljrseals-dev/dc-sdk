@@ -26,10 +26,10 @@ echo "KOS_COMMIT=$actual_commit"
 echo "KOS_CC_BASE=$KOS_CC_BASE"
 echo "JOBS=$JOBS"
 # build-sh4 deliberately excludes the optional GDB and AICA/ARM toolchains.
-make -C "$KOS_BASE/utils/dc-chain" build-sh4 toolchain_profile=stable makejobs="$JOBS"
+make -C "$KOS_BASE/utils/dc-chain" build-sh4 toolchain_profile=stable makejobs="$JOBS" gnu_mirror=ftp.gnu.org
 
 export PATH="$KOS_CC_BASE/bin:$PATH"
-for tool in sh-elf-gcc sh-elf-g++ sh-elf-ar sh-elf-objcopy sh-elf-objdump sh-elf-readelf; do
+for tool in sh-elf-gcc sh-elf-g++ sh-elf-ld sh-elf-ar sh-elf-objcopy sh-elf-objdump sh-elf-readelf; do
     command -v "$tool" >/dev/null || {
         echo "error: required SH-4 tool missing after bootstrap: $tool" >&2
         exit 4
@@ -42,7 +42,7 @@ if [[ "$version" != "13.2.0" ]]; then
 fi
 sh-elf-gcc --version
 sh-elf-gcc -dumpmachine
-for tool in sh-elf-gcc sh-elf-ar sh-elf-objcopy sh-elf-objdump sh-elf-readelf; do
+for tool in sh-elf-gcc sh-elf-g++ sh-elf-ld sh-elf-ar sh-elf-objcopy sh-elf-objdump sh-elf-readelf; do
     path="$(command -v "$tool")"
     printf '%s ' "$tool"
     sha256sum "$path"
