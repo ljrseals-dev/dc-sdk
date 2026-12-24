@@ -6,7 +6,7 @@ cd "$ROOT"
 KOS_COMMIT=b98aac9e9c4feccf896642d0986ff2d0e9e3d13a
 MODEL_SHA=13f4516ea350fb8bdba290fd867f286d61ca0a62441f33753b8a07f7295a0b8d
 FLYCAST_SHA=5b9f8a636a6acb8446bc78fe96650d8cb8233ac9f8ce69665dab3f39a1cbaae1
-BRANCH=feat/dc-ml-12-r6-3-build-completion
+BRANCH=feat/dc-ml-12-r6-4-kallistios-build
 ART=artifacts; LOG=$ART/logs; REPORT=$ART/build-report.json
 JOBS=2; OFFLINE=0; SKIP_EMULATOR=0; KEEP_GOING=0; YES=0; ACTION=; FAILED=0; BLOCKED=0
 CURRENT_STAGE=setup
@@ -31,7 +31,7 @@ for line in pathlib.Path(source).read_text().splitlines():
  f=line.split("\t")
  if len(f)==5: rows.append({"id":f[0],"name":f[1],"status":f[2],"exit_code":int(f[3]),"duration_seconds":int(f[4])})
 status="FAILED" if int(failed) else ("BLOCKED" if int(blocked) else "PASSED")
-pathlib.Path(out).write_text(json.dumps({"milestone":"DC-ML-12-R6.3","repository":"ljrseals-dev/dc-sdk","branch":"feat/dc-ml-12-r6-3-build-completion","overall_status":status,"stages":rows},indent=2)+"\n")
+pathlib.Path(out).write_text(json.dumps({"milestone":"DC-ML-12-R6.4","repository":"ljrseals-dev/dc-sdk","branch":"feat/dc-ml-12-r6-4-kallistios-build","overall_status":status,"stages":rows},indent=2)+"\n")
 PY
  mv -f "$REPORT.tmp" "$REPORT"
 }
@@ -82,6 +82,25 @@ submodule_verify() {
  test -e kos/.git
  test "$(git -C kos rev-parse HEAD)" = "$KOS_COMMIT"
 }
+configure_kos_env() {
+ KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
+ DC_ARM_BASE=/opt/toolchains/dc/arm-eabi; DC_TOOLS_BASE=/opt/toolchains/dc/bin
+ export KOS_BASE KOS_CC_BASE DC_ARM_BASE DC_TOOLS_BASE
+ sample="$KOS_BASE/doc/environ.sh.sample"
+ test -s "$sample" || { echo "missing pinned KallistiOS environment template: $sample"; return 1; }
+ cp "$sample" "$KOS_BASE/environ.sh"
+ sed -i \
+  -e "s|^export KOS_BASE=.*|export KOS_BASE=\"$KOS_BASE\"|" \
+  -e "s|^export KOS_CC_BASE=.*|export KOS_CC_BASE=\"$KOS_CC_BASE\"|" \
+  -e "s|^export DC_ARM_BASE=.*|export DC_ARM_BASE=\"$DC_ARM_BASE\"|" \
+  -e "s|^export DC_TOOLS_BASE=.*|export DC_TOOLS_BASE=\"$DC_TOOLS_BASE\"|" \
+  "$KOS_BASE/environ.sh"
+ source "$KOS_BASE/environ.sh"
+ export PATH="$KOS_CC_BASE/bin:$PATH"
+ test "$KOS_ARCH" = dreamcast
+ test "$KOS_CC_PREFIX" = sh-elf
+ test "$KOS_SH4_PRECISION" = -m4-single
+}
 bootstrap() {
  KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf
  export KOS_BASE KOS_CC_BASE JOBS
@@ -93,14 +112,34 @@ bootstrap() {
  for t in sh-elf-gcc sh-elf-g++ sh-elf-ld sh-elf-ar sh-elf-nm sh-elf-readelf sh-elf-objdump sh-elf-size; do command -v "$t"; sha256sum "$(command -v "$t")"; done > "$ART/toolchain/toolchain-manifest.txt"
  sh-elf-gcc --version > "$ART/toolchain/gcc-version.txt"; sh-elf-as --version > "$ART/toolchain/binutils-version.txt"; sh-elf-gcc -dumpmachine > "$ART/toolchain/target-triplet.txt"
  mkdir -p "$ART/toolchain/sh4-smoke-test"
- printf '#include <stdint.h>\nvolatile uint32_t v=0x12345678u;\nuint32_t smoke(uint32_t x){return x^v;}\n' > "$ART/toolchain/sh4-smoke-test/smoke.c"
- sh-elf-gcc -m4 -std=c11 -Wall -Wextra -Werror -c "$ART/toolchain/sh4-smoke-test/smoke.c" -o "$ART/toolchain/sh4-smoke-test/smoke.o"
- sh-elf-readelf -h "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/elf-header.txt"; grep -Eq 'Machine:.*SuperH' "$ART/toolchain/sh4-smoke-test/elf-header.txt"
- sh-elf-readelf -A "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/abi.txt"; sh-elf-objdump -d "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/disassembly.txt"; sh-elf-nm "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/symbols.txt"; sha256sum "$ART/toolchain/sh4-smoke-test/smoke.o" > "$ART/toolchain/sh4-smoke-test/object.sha256"
+ smoke="$ART/toolchain/sh4-smoke-test"
+ printf '#include <stdint.h>\nvolatile uint32_t dcml12_sh4_smoke_value=0x12345678u;\nuint32_t dcml12_sh4_smoke_test(uint32_t x){return x^dcml12_sh4_smoke_value;}\n' > "$smoke/smoke-test.c"
+ printf '%q ' sh-elf-gcc -m4-single -std=c11 -Wall -Wextra -Werror -c "$smoke/smoke-test.c" -o "$smoke/smoke-test.o" > "$smoke/compiler-command.txt"; printf '\n' >> "$smoke/compiler-command.txt"
+ sh-elf-gcc -m4-single -std=c11 -Wall -Wextra -Werror -c "$smoke/smoke-test.c" -o "$smoke/smoke-test.o"
+ sh-elf-readelf -h "$smoke/smoke-test.o" > "$smoke/elf-header.txt"
+ grep -Eq 'Machine:.*SuperH' "$smoke/elf-header.txt"
+ sh-elf-readelf -S "$smoke/smoke-test.o" > "$smoke/elf-sections.txt"
+ sh-elf-readelf -s "$smoke/smoke-test.o" > "$smoke/elf-symbols.txt"
+ sh-elf-readelf -A "$smoke/smoke-test.o" > "$smoke/abi.txt"
+ sh-elf-objdump -d "$smoke/smoke-test.o" > "$smoke/disassembly.txt"
+ grep -q 'dcml12_sh4_smoke_test' "$smoke/elf-symbols.txt"
+ sha256sum "$smoke/smoke-test.o" > "$smoke/object.sha256"
+ libc="$(sh-elf-gcc -print-file-name=libc.a)"
+ test -s "$libc" || { echo "Newlib libc archive missing: $libc"; return 1; }
+ printf '%s\n' "$libc" > "$ART/toolchain/newlib-libc-path.txt"
+ sha256sum "$libc" > "$ART/toolchain/newlib-libc.sha256"
+ sh-elf-gcc -print-multi-lib > "$ART/toolchain/multilibs.txt"
+ sh-elf-gcc -print-multi-directory > "$ART/toolchain/selected-multilib.txt"
+ python3 - "$ART/toolchain/toolchain-report.json" "$libc" "$smoke/smoke-test.o" <<'PY'
+import hashlib,json,pathlib,subprocess,sys
+out,libc,obj=sys.argv[1:]; p=lambda x: pathlib.Path(x)
+def sha(x): return hashlib.sha256(p(x).read_bytes()).hexdigest()
+d={"gcc":subprocess.check_output(["sh-elf-gcc","-dumpfullversion","-dumpversion"],text=True).strip(),"target":subprocess.check_output(["sh-elf-gcc","-dumpmachine"],text=True).strip(),"binutils":subprocess.check_output(["sh-elf-ld","--version"],text=True).splitlines()[0],"newlib_libc":str(p(libc).resolve()),"newlib_libc_sha256":sha(libc),"smoke_object_sha256":sha(obj),"smoke_object_bytes":p(obj).stat().st_size}
+p(out).write_text(json.dumps(d,indent=2)+"\\n")
+PY
 }
 kos_build() {
- KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf; export KOS_BASE KOS_CC_BASE; export PATH="$KOS_CC_BASE/bin:$PATH"
- source "$KOS_BASE/environ.sh"; export PATH="$KOS_CC_BASE/bin:$PATH"
+ configure_kos_env
  test "$(git -C "$KOS_BASE" rev-parse HEAD)" = "$KOS_COMMIT"
  make -C "$KOS_BASE" -j"$JOBS" 2>&1 | tee "$ART/kallistiOS/kos-build.log"
  archive="$KOS_BASE/lib/dreamcast/libkallisti.a"; test -s "$archive"
@@ -108,7 +147,7 @@ kos_build() {
  sh-elf-nm -g --defined-only "$archive" > "$ART/kallistiOS/kos-symbols.txt"; sh-elf-nm -u "$archive" > "$ART/kallistiOS/kos-undefined-symbols.txt"; sha256sum "$archive" > "$ART/kallistiOS/libkallisti.sha256"
 }
 original_build() {
- KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf; export KOS_BASE KOS_CC_BASE; source "$KOS_BASE/environ.sh"; export PATH="$KOS_CC_BASE/bin:$PATH"
+ configure_kos_env
  make -C examples/dreamcast/logic-demo clean; make -C examples/dreamcast/logic-demo KOS_BASE="$KOS_BASE" V=1
  cp examples/dreamcast/logic-demo/logic-demo.elf "$ART/original-demo/original-demo.elf"; cp examples/dreamcast/logic-demo/logic-demo.map "$ART/original-demo/original-demo.map"
  sh-elf-readelf -h "$ART/original-demo/original-demo.elf" > "$ART/original-demo/elf-header.txt"; grep -Eq 'Machine:.*SuperH' "$ART/original-demo/elf-header.txt"
@@ -133,7 +172,7 @@ PY
  python3 -m tools.dcml12.export.embed "$ART/dcml12-neural-demo/model.dnm1" --output "$ART/dcml12-neural-demo/navigation_dnm1.h" > "$ART/training/embed-report.json"
 }
 neural_build() {
- KOS_BASE="$ROOT/kos"; KOS_CC_BASE=/opt/toolchains/dc/sh-elf; export KOS_BASE KOS_CC_BASE; source "$KOS_BASE/environ.sh"; export PATH="$KOS_CC_BASE/bin:$PATH"
+ configure_kos_env
  mkdir -p examples/dreamcast/dcml12-neural-demo/model; cp "$ART/dcml12-neural-demo/model.dnm1" examples/dreamcast/dcml12-neural-demo/model/navigation.dnm1
  make -C examples/dreamcast/dcml12-neural-demo clean KOS_BASE="$KOS_BASE"; make -C examples/dreamcast/dcml12-neural-demo KOS_BASE="$KOS_BASE" V=1
  cp examples/dreamcast/dcml12-neural-demo/dcml12-neural-demo.elf "$ART/dcml12-neural-demo/neural-demo.elf"; cp examples/dreamcast/dcml12-neural-demo/dcml12-neural-demo.map "$ART/dcml12-neural-demo/neural-demo.map"
@@ -176,7 +215,7 @@ emulate() {
  test -s "$ART/dcml12-neural-demo/neural-demo.elf"; has xvfb-run || { echo "Xvfb unavailable"; return 125; }
  set +e; APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a timeout --signal=INT --kill-after=10 120 "$bin" -config Debug:SerialConsoleEnabled=yes "$ART/dcml12-neural-demo/neural-demo.elf" > "$ART/dcml12-neural-demo/emulator.log" 2>&1; rc=$?; set -e
  printf '%s\n' "$rc" > "$ART/dcml12-neural-demo/emulator.exit"; has import || { echo "ImageMagick import unavailable"; return 125; }; import -window root "$ART/dcml12-neural-demo/screenshot.png"
- grep -E '^(DC-ML-12-R6.3|KallistiOS initialized:|SH-4 application initialized:|SCIF serial output:|DNM1 validation:|DNM1 SHA-256:|Neural inference:|Evaluation environments:|Completed episodes:|Successful episodes:|Failed episodes:|Success percentage:|Total reward centi:|Mean reward centi:|Mean episode length:|Inference calls:|Environment transitions:|Evaluation duration:|Inference latency|Environment step latency|DC-ML-12 ACCEPTANCE:)' "$ART/dcml12-neural-demo/emulator.log" > "$ART/dcml12-neural-demo/serial.log"
+ grep -E '^(DC-ML-12-R6.4|KallistiOS initialized:|SH-4 application initialized:|SCIF serial output:|DNM1 validation:|DNM1 SHA-256:|Neural inference:|Evaluation environments:|Completed episodes:|Successful episodes:|Failed episodes:|Success percentage:|Total reward centi:|Mean reward centi:|Mean episode length:|Inference calls:|Environment transitions:|Evaluation duration:|Inference latency|Environment step latency|DC-ML-12 ACCEPTANCE:)' "$ART/dcml12-neural-demo/emulator.log" > "$ART/dcml12-neural-demo/serial.log"
  python3 tools/dcml12/acceptance_parser.py --serial "$ART/dcml12-neural-demo/serial.log" --emulator-log "$ART/dcml12-neural-demo/emulator.log" --exit-code "$rc" --screenshot "$ART/dcml12-neural-demo/screenshot.png" --elf "$ART/dcml12-neural-demo/neural-demo.elf" --flycast-version-file "$ART/dcml12-neural-demo/flycast-version.txt" --flycast-sha256-file "$ART/dcml12-neural-demo/flycast.sha256" --model-sha256-file "$ART/dcml12-neural-demo/model.sha256" --output "$ART/dcml12-neural-demo/acceptance-report.json"
 }
 package() {
@@ -187,7 +226,7 @@ package() {
 import hashlib,json,pathlib,subprocess,sys
 out,root,kos=sys.argv[1:]; root=pathlib.Path(root)
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else "NOT MEASURED"
-doc={"milestone":"DC-ML-12-R6.3","repository":"ljrseals-dev/dc-sdk","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),"branch":subprocess.check_output(["git","branch","--show-current"],cwd=root,text=True).strip(),"kallistiOS_commit":kos,"model_sha256":sha(root/"artifacts/dcml12-neural-demo/model.dnm1"),"original_elf_sha256":sha(root/"artifacts/original-demo/original-demo.elf"),"neural_elf_sha256":sha(root/"artifacts/dcml12-neural-demo/neural-demo.elf"),"flycast_sha256":sha(root/"artifacts/dcml12-neural-demo/Flycast.AppImage"),"physical_hardware_acceptance":"BLOCKED — physical Dreamcast hardware not available for acceptance testing"}
+doc={"milestone":"DC-ML-12-R6.4","repository":"ljrseals-dev/dc-sdk","source_commit":subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip(),"branch":subprocess.check_output(["git","branch","--show-current"],cwd=root,text=True).strip(),"kallistiOS_commit":kos,"model_sha256":sha(root/"artifacts/dcml12-neural-demo/model.dnm1"),"original_elf_sha256":sha(root/"artifacts/original-demo/original-demo.elf"),"neural_elf_sha256":sha(root/"artifacts/dcml12-neural-demo/neural-demo.elf"),"flycast_sha256":sha(root/"artifacts/dcml12-neural-demo/Flycast.AppImage"),"physical_hardware_acceptance":"BLOCKED — physical Dreamcast hardware not available for acceptance testing"}
 pathlib.Path(out).write_text(json.dumps(doc,indent=2)+"\n")
 PY
 }
